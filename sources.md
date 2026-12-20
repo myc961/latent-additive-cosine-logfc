@@ -1,14 +1,14 @@
-# LatentAdditive · 35 个配置的改动与出处
+# LatentAdditive · 50 个配置的改动与出处
 
 [首页评分](README.md#ranking) · [全部 12 方向](all.md) · [BB 独立说明](methods/BB.md) · [划分与指标](byloss/protocol.md) · [文献表](#papers)
 
 点配置名称可直接查看原论文、实际接法、Stat3 预测示例、检查点、测试分数与损失曲线。表中的代号用于本项目，同一论文可启发多个对照。期刊和会议只对应来源论文。三项成绩均为本项目在 GSE90063 上的零测结果，不能当作论文原任务的复现成绩。
 
-[主干](#backbone) · [输入与解码](#inputs) · [靶点共享](#sharing) · [宽度与尺度](#width) · [成对比较](#pairs) · [权重与归一化](#weights) · [训练损失与梯度](#training) · [微调对照](#tuning)
+[主干](#backbone) · [输入与解码](#inputs) · [靶点共享](#sharing) · [宽度与尺度](#width) · [成对比较](#pairs) · [权重与归一化](#weights) · [③ 特征融合](#fusion) · [④ 解码器](#decoder) · [⑤ 输出变换](#output) · [训练损失与梯度](#training) · [微调对照](#tuning)
 
 ① 输入 → ② 两路 MLP 分别编码 → ③ 逐维相加 → ④ 原 MLP 解码 → ⑤ 表达预测。⑥ 是损失或更新规则。
 
-各配置都更新原有的 627,984 个主干参数。下表只统计增加的可训练参数，取自[逐次训练记录](byloss/earlier/runs.csv)的 extra 列。参数量不同也可能影响表现。训练增广、损失和梯度处理只在训练时使用。
+各配置都更新原有的 627,984 个主干参数。下表只统计增加的可训练参数，取自[已有记录](byloss/earlier/runs.csv)和[新增与补录记录](stage345/runs.csv)的 extra 列。参数量不同也可能影响表现。训练增广、损失和梯度处理只在训练时使用。
 
 <a id="backbone"></a>
 
@@ -79,6 +79,48 @@
 | [DoRA · 幅度方向分解](methods/DoRA.md) | **② 扰动编码**。对 128→32 的输出权重加一个秩 8 的矩阵增量，逐行归一化，再乘各行单独学习的幅度。幅度初值取原行范数，低秩增量从零开始。本项目从头训练，原权重也更新。 | 1,312 | 迁移幅度与方向分解。[Shih-Yang Liu 等](https://proceedings.mlr.press/v235/liu24bn.html) · ICML 2024（会议，PMLR 235） |
 | [VeRA · 固定低秩缩放](methods/VeRA.md) | **② 扰动编码**。在两个 128→128 映射中共用一对固定的随机矩阵。每层各学 8 个中间缩放和 128 个输出缩放，输出缩放从零开始。两层共增加 272 个可训练参数，原权重仍更新。 | 272 | 迁移共享随机投影。[Dawid J. Kopiczko 等](https://proceedings.iclr.cc/paper_files/paper/2024/file/1b53ad08de383a049e9668a9d0b6a053-Paper-Conference.pdf) · ICLR 2024（会议） |
 
+<a id="fusion"></a>
+
+## ③ 特征融合
+
+[查看新增实验的配对比较](stage345/README.md) · [查阅 10 个新增模块的实现](stage345/module345.py)。F1、F2、F3、D1、D2 为历史补录。
+
+| 配置与详情 | 改动位置与做法 | 新增参数 | 论文出处及年份 |
+|---|---|---:|---|
+| [MultiCh · 双路通道调节](methods/MultiCh.md) | **③ 特征融合**。先算两路 32 维编码的平均值，经 32→8→32 的小网络得到通道系数。每一维的原始和乘以两倍 sigmoid 系数。第二层初始为零，起始倍率为 1。这里使用两路 RNA 模型内部表示，未使用蛋白、额外模态或对抗训练。 | 512 | 只借鉴通道注意力。[Mengyuan Zhao 等](https://doi.org/10.1371/journal.pcbi.1014054) · PLOS Computational Biology 22（期刊，2026） |
+| [DiffAtt · 差分注意力](methods/DiffAtt.md) | **③ 特征融合**。用对照编码与扰动编码之和生成两组 8 维查询，分别对这两路分配注意力。两组权重相减后作用于共享的值向量，结果投回 32 维，加到原有和上。本项目把差分系数固定为 1，未接入整套 Transformer。 | 1,536 | 两张注意力图相减。[Tianzhu Ye 等](https://proceedings.iclr.cc/paper_files/paper/2025/hash/00b67df24009747e8bbed4c2c6f9c825-Abstract-Conference.html) · ICLR 2025（会议） |
+| [GateAtt · 门控注意力](methods/GateAtt.md) | **③ 特征融合**。由原来两路之和生成查询，给对照和扰动两个向量分配注意力。对所得 8 维加权结果，再乘由查询决定的逐维 sigmoid 门，投影回 32 维后加到原来的和。原加法始终参与预测。 | 1,280 | 查询相关的注意力输出门。[Zihan Qiu 等](https://papers.nips.cc/paper_files/paper/2025/hash/904e89bb4e632e75fb47f093b620b257-Abstract-Conference.html) · NeurIPS 2025（会议） |
+| [HyperMix · 动态残差混合](methods/HyperMix.md) | **③ 特征融合**。两路 32 维编码分别做无参数层归一化，再由同一个向量产生两个标量。每一路原有系数 1 加上 0.1 倍的 tanh 输出。项目只在两路相加处混合一次，幅度上限由项目设定。 | 32 | 借鉴按输入变化的残差混合。[Defa Zhu 等](https://proceedings.iclr.cc/paper_files/paper/2025/hash/f1e8ff97057e0c3f6bcb7018c78d4df1-Abstract-Conference.html) · ICLR 2025（会议） |
+| [F1 · 样本量门控](methods/F1.md) | **③ 特征融合**。沿用项目 B1-3 的动态门控 MLP。寻找同一批次、同一搭档背景下有无该扰动的匹配条件，两组都至少两个训练细胞。对每对条件的样本量 n、m 计算 nm/(n+m)，求均值后取对数。统计量按可见条件标准化，截到 ±2，用一个初值为零的系数加入原门控。它调节两路之和上的增量，没有增加外部预测器。 | 3,106 | 本项目 B1-3 的独立扩展，无单独发表记录。[Yan Wu 等](https://proceedings.neurips.cc/paper_files/paper/2025/hash/8aee537279a66ced96319dfca3c00002-Abstract-Datasets_and_Benchmarks_Track.html) · NeurIPS 2025 · Datasets and Benchmarks Track（会议） |
+| [F2 · 表达波动门控](methods/F2.md) | **③ 特征融合**。沿用项目 B1-3 的动态门控 MLP。寻找同一批次、同一搭档背景下有无该扰动的匹配条件，两组都至少两个训练细胞。计算每组逐基因样本方差除以样本量，将配对两组的值相加后对基因和条件对求平均，取负对数。统计量按可见条件标准化，截到 ±2，用一个初值为零的系数加入原门控。它调节两路之和上的增量，没有增加外部预测器。 | 3,106 | 本项目 B1-3 的独立扩展，无单独发表记录。[Yan Wu 等](https://proceedings.neurips.cc/paper_files/paper/2025/hash/8aee537279a66ced96319dfca3c00002-Abstract-Datasets_and_Benchmarks_Track.html) · NeurIPS 2025 · Datasets and Benchmarks Track（会议） |
+| [F3 · 跨背景一致性门控](methods/F3.md) | **③ 特征融合**。沿用项目 B1-3 的动态门控 MLP。寻找同一批次、同一搭档背景下有无该扰动的匹配条件，两组都至少两个训练细胞。计算每对条件逐基因均值加 0.1 后的 log₂ 差，在不同批次及背景之间取差值向量两两余弦的均值。统计量按可见条件标准化，截到 ±2，用一个初值为零的系数加入原门控。它调节两路之和上的增量，没有增加外部预测器。 | 3,106 | 本项目 B1-3 的独立扩展，无单独发表记录。[Yan Wu 等](https://proceedings.neurips.cc/paper_files/paper/2025/hash/8aee537279a66ced96319dfca3c00002-Abstract-Datasets_and_Benchmarks_Track.html) · NeurIPS 2025 · Datasets and Benchmarks Track（会议） |
+
+<a id="decoder"></a>
+
+## ④ 解码器
+
+[查看新增实验的配对比较](stage345/README.md) · [查阅 10 个新增模块的实现](stage345/module345.py)。F1、F2、F3、D1、D2 为历史补录。
+
+| 配置与详情 | 改动位置与做法 | 新增参数 | 论文出处及年份 |
+|---|---|---:|---|
+| [StarDec · 乘法交互](methods/StarDec.md) | **④ 解码器**。取原解码器第二次层归一化后的 128 维向量，做两路 8 维投影。其中一路经过 ReLU6 后与另一路逐元素相乘，投回 128 维并加回原隐藏层，再接原 ReLU、dropout 和输出层。省略视觉模型的卷积。 | 3,072 | 借鉴逐元素乘法。[Xu Ma 等](https://openaccess.thecvf.com/content/CVPR2024/papers/Ma_Rewrite_the_Stars_CVPR_2024_paper.pdf) · CVPR 2024（会议） |
+| [FANDec · 傅里叶特征](methods/FANDec.md) | **④ 解码器**。在原解码器第二次层归一化后做 4 维投影，分别取正弦与余弦，再与另一路 6 维 GELU 特征拼接。把这 14 维结果投回 128 维并加回原层。与 StarDec 新增参数相同。没有对基因列做傅里叶变换，也没有假设基因按周期排序。 | 3,072 | 正余弦和常规非线性并联。[Yihong Dong 等](https://proceedings.neurips.cc/paper_files/paper/2025/hash/5fbdcd4d2190682b913c6b39b58e95f0-Abstract-Conference.html) · NeurIPS 2025（会议） |
+| [RatDec · 分组有理激活](methods/RatDec.md) | **④ 解码器**。将解码器第二次层归一化后的向量投至 12 维，分为三组。各组学习二次多项式分子，分母共享，形式为 1 加一次项和二次项之和的绝对值。结果投回 128 维后加到原隐藏层。此处的分组数和阶数由本项目设置。保留 MLP 主干。 | 3,083 | 借鉴分组有理激活。[Xingyi Yang、Xinchao Wang](https://proceedings.iclr.cc/paper_files/paper/2025/hash/bd611df389a2e2fd6baa43c381b2b012-Abstract-Conference.html) · ICLR 2025（会议） |
+| [D1 · 末层低秩增量](methods/D1.md) | **④ 解码器**。原解码器末层的 2,000×128 权重加上两个小矩阵的乘积，内维为 16。左矩阵零初始化，保留原偏置。与常用 LoRA 微调不同，这里所有主干参数仍然更新。 | 34,048 | 历史实验，仅借用低秩权重增量。[Edward J. Hu 等](https://openreview.net/forum?id=nZeVKeeFYf9) · ICLR 2022（会议，预印本 2021） |
+| [D2 · 基因分组解码增量](methods/D2.md) | **④ 解码器**。沿用项目 A2 的分组思路。只用可见训练细胞，逐批中心化后投影至 48 维，分成 16 组，每组 125 个基因。每组共享一个 128 维增量方向，每个基因学习一个从零开始的幅度，修正解码末层对应的权重行。分组和权重增量由本项目定义。 | 4,048 | 历史实验，基因分组是间接启发。[Jiafa Ruan 等](https://proceedings.mlr.press/v306/ruan26b.html) · ICML 2026（会议，PMLR 306） |
+
+<a id="output"></a>
+
+## ⑤ 输出变换
+
+[查看新增实验的配对比较](stage345/README.md) · [查阅 10 个新增模块的实现](stage345/module345.py)。F1、F2、F3、D1、D2 为历史补录。
+
+| 配置与详情 | 改动位置与做法 | 新增参数 | 论文出处及年份 |
+|---|---|---:|---|
+| [OutSelect · 弱响应选择性调节](methods/OutSelect.md) | **⑤ 输出变换**。设解码值与同批训练对照均值之差为 d，训练对照的标准差为 σ。用 sigmoid(−abs(d)/(σ+0.01)) 衡量弱变化程度。模型从原输出中减去这个权重、d 和逐基因 tanh 系数的乘积。系数初始为零，可学收缩也可学放大。没有知识图谱或差异基因标签，弱变化判定是项目假设。 | 2,000 | 借用抑制虚假变化的动机。[Yinhua Piao 等](https://proceedings.mlr.press/v306/piao26a.html) · ICML 2026（会议，PMLR 306） |
+| [OutDetect · 表达强度软门](methods/OutDetect.md) | **⑤ 输出变换**。每个基因学习一个系数 a，把原解码值 y 变为 y × 2 sigmoid(a × y)。初始 a 为零，倍率为 1。这个软门只随原输出和基因参数变化，没有额外的二分类标签、流匹配过程或采样。门值不能解释成实测检出概率。 | 2,000 | 借鉴检出与幅度分开处理的思路。[Hanwen Lyu、Jiawei Luo](https://ijcai.org/proceedings/2026/757) · IJCAI 2026（会议） |
+| [OutScale · 逐基因效应缩放](methods/OutScale.md) | **⑤ 输出变换**。以同批训练对照均值为中心，给每个基因的预测变化乘以 softplus(a) / ln(2)，再加回该均值。参数 a 初始为零，正倍率从 1 开始。围绕对照缩放由本项目设计，未使用序列数据。正倍率保留相对对照的方向，不保证绝对输出为正。 | 2,000 | 借鉴各信号独立的正倍率。[Žiga Avsec 等](https://www.nature.com/articles/s41586-025-10014-0) · Nature 649（期刊，2026） |
+
 <a id="training"></a>
 
 ## 训练损失与梯度
@@ -132,3 +174,15 @@
 | [ConR: Contrastive Regularizer for Deep Imbalanced Regression](https://proceedings.iclr.cc/paper_files/paper/2024/file/704357127afabbd5a6eb979a57810767-Paper-Conference.pdf) | Mahsa Keramati 等 | ICLR 2024（会议） | 处理不平衡回归。对真实标签相差较大、模型预测却很接近的样本，施加区分其表示的训练约束。 |
 | [Grokking at the Edge of Numerical Stability](https://proceedings.iclr.cc/paper_files/paper/2025/file/c9e6ac15e689e06139d7b39e1667b165-Paper-Conference.pdf#page=8) | Lucas Prieto 等 | ICLR 2025（会议） | 研究长时间训练后的泛化现象。用正交梯度去掉顺着当前权重方向的更新，限制仅靠放大权重带来的变化。 |
 | [Conditional Monge Gap enables generalizable single-cell perturbation modelling](https://www.nature.com/articles/s42256-026-01242-8) | Alice Driessen 等 | Nature Machine Intelligence 8（期刊，2026） | 从未配对的对照和处理细胞中学习条件传输映射，结合 Sinkhorn 散度和 Monge Gap 约束预测细胞群的变化。 |
+| [MultiPert: An adversarial alignment and dual attention framework for single-cell multi-omics perturbation prediction](https://doi.org/10.1371/journal.pcbi.1014054) | Mengyuan Zhao 等 | PLOS Computational Biology 22（期刊，2026） | 面向单细胞多组学扰动预测，对齐不同模态的表示，用交叉注意力和通道注意力融合 RNA 与蛋白等信号。 |
+| [Differential Transformer](https://proceedings.iclr.cc/paper_files/paper/2025/hash/00b67df24009747e8bbed4c2c6f9c825-Abstract-Conference.html) | Tianzhu Ye 等 | ICLR 2025（会议） | 在语言建模中让两组注意力权重相减，减少两组注意力共同关注的无关信息。 |
+| [Gated Attention for Large Language Models: Non-linearity, Sparsity, and Attention-Sink-Free](https://papers.nips.cc/paper_files/paper/2025/hash/904e89bb4e632e75fb47f093b620b257-Abstract-Conference.html) | Zihan Qiu 等 | NeurIPS 2025（会议） | 在大语言模型的缩放点积注意力后加入由查询决定的门，控制各维注意力输出的通过量。 |
+| [Hyper-Connections](https://proceedings.iclr.cc/paper_files/paper/2025/hash/f1e8ff97057e0c3f6bcb7018c78d4df1-Abstract-Conference.html) | Defa Zhu 等 | ICLR 2025（会议） | 在深层网络中维护多条残差流，用可学习的系数组合各路信息，并让权重随输入变化。 |
+| [Rewrite the Stars](https://openaccess.thecvf.com/content/CVPR2024/papers/Ma_Rewrite_the_Stars_CVPR_2024_paper.pdf) | Xu Ma 等 | CVPR 2024（会议） | 针对轻量视觉模型，把输入投影到两条分支后逐元素相乘，产生高阶交互特征。 |
+| [FAN: Fourier Analysis Networks](https://proceedings.neurips.cc/paper_files/paper/2025/hash/5fbdcd4d2190682b913c6b39b58e95f0-Abstract-Conference.html) | Yihong Dong 等 | NeurIPS 2025（会议） | 把正弦、余弦基函数和常规非线性映射放在同一层中，研究网络对周期性和非周期性信号的表示。 |
+| [Kolmogorov-Arnold Transformer](https://proceedings.iclr.cc/paper_files/paper/2025/hash/bd611df389a2e2fd6baa43c381b2b012-Abstract-Conference.html) | Xingyi Yang、Xinchao Wang | ICLR 2025（会议） | 以图像分类等任务检验分组共享的有理激活函数，降低逐连接学习非线性函数的成本。 |
+| [Learning Adaptive Perturbation-Conditioned Contexts for Robust Transcriptional Response Prediction](https://proceedings.mlr.press/v306/piao26a.html) | Yinhua Piao 等 | ICML 2026（会议，PMLR 306） | 针对不同扰动选择稀疏的相关子图，抑制非响应基因的虚假波动，并强调有响应基因。 |
+| [sc2Flow: Mitigating Mean Prediction Bias in Single-Cell Perturbation with Dual-Stage Flow Matching](https://ijcai.org/proceedings/2026/757) | Hanwen Lyu、Jiawei Luo | IJCAI 2026（会议） | 先用离散流预测哪些基因表达，再建模表达幅度，处理单细胞响应中的零值和细胞间差异。 |
+| [Advancing regulatory variant effect prediction with AlphaGenome](https://www.nature.com/articles/s41586-025-10014-0) | Žiga Avsec 等 | Nature 649（期刊，2026） | 由 DNA 序列预测多种基因组信号及变异效应。部分输出头给不同信号轨道设置独立的正倍率。 |
+| [LoRA: Low-Rank Adaptation of Large Language Models](https://openreview.net/forum?id=nZeVKeeFYf9) | Edward J. Hu 等 | ICLR 2022（会议，预印本 2021） | 冻结语言模型的预训练权重，训练两个小矩阵，以它们的乘积表示权重增量。 |
+| [Beyond Independent Genes: Learning Module-Inductive Representations for Single-Cell Gene Perturbation Prediction](https://proceedings.mlr.press/v306/ruan26b.html) | Jiafa Ruan 等 | ICML 2026（会议，PMLR 306） | 从基因模块的联系中学习单细胞基因扰动表示，利用相关基因共享的信息进行预测。 |

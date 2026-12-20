@@ -1,4 +1,6 @@
-from literature import PAPERS
+from literature import PAPERS as EARLIER_PAPERS
+import stage345_index as ext
+PAPERS={**EARLIER_PAPERS,**ext.PAPERS_345}
 
 # Source key, relationship to the paper, motivation, actual change, inference behavior.
 DESIGN = {
@@ -108,6 +110,7 @@ for width in (64,128,256):
             f'单 Stat3 的 {width} 维向量经共享映射投影后'+('乘训练开始时确定的固定比例，再' if normalized else '')+'加入原扰动编码。原解码器的输入维度保持不变。')
 
 
+DESIGN.update(ext.STEPS)
 OLD = 'https://github.com/myc961/latent-additive-neural-ablations/blob/aec7eb9e8fba5c9c300d7dce31fcf8216616469d/inside/code/'
 PLAIN='同批次的两个可见单靶分别减去对照，取两份效应的平均值作为参考。对隐藏单靶的预测效应与这个参考之间的平方偏差加罚。'
 BB_NOTE='BB 沿用本项目早期 [ByBatch 损失项]('+OLD+'legacy.py)。只在训练时使用，新增可训练参数为 0，不含旧版的批次特征修正层。BB 是项目代号，没有独立发表的论文。'
@@ -174,6 +177,13 @@ def intro(a,names,site,extra,parent,pairs,anchors,fcsv,url,r,logs,full,small,dif
     t+=[f'**接入位置**　{site}。原版 627,984 个主干参数全部参与训练，相对原版新增 {extra:,} 个可训练参数。'+('微调继续更新已有参数，本阶段不增加参数。' if ft else ''),'',
         '## GSE90063 怎么恢复单靶','',
         '以第 1 组隐藏 **Stat3** 为例。三个标签按 Nfkb1、Stat1、Stat3 排列。对照细胞提供 2,000 个基因表达值和 7 位批次标记，另一路提供三位扰动标签。训练和验证都看不到单 Stat3。可见条件包括对照、单 Nfkb1、单 Stat1、三个双靶组合和三靶组合。','']
+    if a in ext.CANDIDATES:
+        t[4]+=' · [③④⑤ 结果和对照](../stage345/README.md)'
+        if a in ext.NEW:
+            t[4]+=' · [模块实现](../stage345/module345.py) · [接入代码](../stage345/adaptation.py)'
+            t[2]+=' 本轮只测试此项改动，不加 A1 或 BB。'
+        else:
+            t[2]+=' 本项补录历史成绩，未重新训练。'
     if p in ('A1','A1-2'):
         t[4]+=' · [编码实现](../byloss/encoders.md)'
     if ft:
@@ -188,7 +198,7 @@ def intro(a,names,site,extra,parent,pairs,anchors,fcsv,url,r,logs,full,small,dif
         action='按可见条件的验证表达 MSE 选取误差最低的轮次。'+('训练中的附加损失不作为选轮分数。' if a in ('C5','ConR','Monge') else '')
         fact=f"实际训练 {rec['epochs']} 轮，入选第 **{selected} 轮**"
     t+=['**训练**　'+training,'',
-        '**预测**　给同批训练对照配上单靶标签 \x60[0, 0, 1]\x60。'+infer+('BB 不进入预测计算。' if bb else '')+'两路特征相加后由原解码器预测表达。逐批对预测和对照的基因均值各加 0.1，取两者比值的以 2 为底的对数，得到预测 logFC。用 355 个隐藏的单 Stat3 测试细胞计算实测值，只用于最终[评分](../byloss/protocol.md)。','',
+        '**预测**　给同批训练对照配上单靶标签 \x60[0, 0, 1]\x60。'+('两路特征相加后，原解码器先生成表达。'+infer if a.startswith('Out') else infer+('BB 不进入预测计算。' if bb else '')+'两路特征相加后由原解码器预测表达。')+'逐批对预测和对照的基因均值各加 0.1，取两者比值的以 2 为底的对数，得到预测 logFC。用 355 个隐藏的单 Stat3 测试细胞计算实测值，只用于最终[评分](../byloss/protocol.md)。','',
         '**为什么选这个检查点**　'+action+f"第 1 组 Stat3、种子 42 的记录中，{fact}，验证 MSE 为 **{float(best['val']):.6f}**。这一次的测试 Cosine logFC 为 **{float(rec['cos']):.6f}**。测试分数不用于选择检查点。",'',
         '## 两个统计范围的结果','',
         '以下均为 GSE90063 零测。第 2–4 组三靶训练细胞分别有 35、30、29 个，合计 9 个方向。全部 12 个方向另含第 1 组。每一方向先在 7 个批次评分，再等权汇总 6 个种子。余弦差相对同范围的未微调原版。','']
@@ -263,14 +273,14 @@ def source_index(names,anchors,parent,pairs,pos,r):
     extra={a:int(next(v['extra'] for (arm,_,_),v in r.items() if arm==a)) for a in DESIGN}
     sections=[
         ('backbone','主干'),('inputs','输入与解码'),('sharing','靶点共享'),('width','宽度与尺度'),
-        ('pairs','成对比较'),('weights','权重与归一化'),('training','训练损失与梯度'),('tuning','微调对照')]
-    assert len(DESIGN)==29 and set(DESIGN)|set(parent)==set(names)
-    t=['# LatentAdditive · 35 个配置的改动与出处','',
+        ('pairs','成对比较'),('weights','权重与归一化'),*ext.LOC.values(),('training','训练损失与梯度'),('tuning','微调对照')]
+    assert len(DESIGN)==44 and set(DESIGN)|set(parent)==set(names)
+    t=['# LatentAdditive · 50 个配置的改动与出处','',
        '[首页评分](README.md#ranking) · [全部 12 方向](all.md) · [BB 独立说明](methods/BB.md) · [划分与指标](byloss/protocol.md) · [文献表](#papers)','',
        '点配置名称可直接查看原论文、实际接法、Stat3 预测示例、检查点、测试分数与损失曲线。表中的代号用于本项目，同一论文可启发多个对照。期刊和会议只对应来源论文。三项成绩均为本项目在 GSE90063 上的零测结果，不能当作论文原任务的复现成绩。','',
        ' · '.join(f'[{label}](#{anchor})' for anchor,label in sections),'',
        '① 输入 → ② 两路 MLP 分别编码 → ③ 逐维相加 → ④ 原 MLP 解码 → ⑤ 表达预测。⑥ 是损失或更新规则。','',
-       '各配置都更新原有的 627,984 个主干参数。下表只统计增加的可训练参数，取自[逐次训练记录](byloss/earlier/runs.csv)的 extra 列。参数量不同也可能影响表现。训练增广、损失和梯度处理只在训练时使用。','']
+       '各配置都更新原有的 627,984 个主干参数。下表只统计增加的可训练参数，取自[已有记录](byloss/earlier/runs.csv)和[新增与补录记录](stage345/runs.csv)的 extra 列。参数量不同也可能影响表现。训练增广、损失和梯度处理只在训练时使用。','']
     for anchor,heading in sections:
         t+=[f'<a id="{anchor}"></a>','',f'## {heading}','']
         if anchor=='tuning':
@@ -280,6 +290,8 @@ def source_index(names,anchors,parent,pairs,pos,r):
                 t.append(f'| [{p}](methods/{p}.md) | [{x}](methods/{x}.md) | [{y}](methods/{y}.md) | [逐方向结果](byloss/methods/{p}.md) |')
             t+=['','这六项沿用各自起点的主干和编码设计。微调本身没有新增可训练层。BB 的代码来源、公式、独立增量和训练曲线见 [BB 说明](methods/BB.md)。','']
             continue
+        if anchor in ('fusion','decoder','output'):
+            t+=['[查看新增实验的配对比较](stage345/README.md) · [查阅 10 个新增模块的实现](stage345/module345.py)。F1、F2、F3、D1、D2 为历史补录。','']
         if anchor=='sharing':
             t+=['[查看 A1 和 A1-2 编码运算](byloss/encoders.md)。两者在只输入单靶时，搭档项自然为零，共享靶点向量仍参与预测。','']
         t+=['| 配置与详情 | 改动位置与做法 | 新增参数 | 论文出处及年份 |','|---|---|---:|---|']

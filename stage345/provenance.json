@@ -1,0 +1,125 @@
+{
+  "lock_sha256": "9b2dcd18c1c56b1e45fb60bf430f100d0404fe33e01ebc29fd2fbdcc76993066",
+  "plan_sha256": "bca787afd38b6c8f69287fa2440d1ce48c29b2e469ea53990712a3e5d7930c6f",
+  "public_replay": {
+    "adaptation_sha": "65462c6a4bea278b0de76263d83896a00068db90f64da2ba7e4e5ced19d35605",
+    "audit_sha": "fecbe8bb07c936a1986259e24e985de1d273133996a26a62f7713643d416a0d7",
+    "checkpoints": 720,
+    "columns": 2000,
+    "lock_sha": "9b2dcd18c1c56b1e45fb60bf430f100d0404fe33e01ebc29fd2fbdcc76993066",
+    "max_absolute_expression_difference": 0.0,
+    "max_absolute_validation_difference": 0.0,
+    "module_sha": "e80a0586e373068c75c178ad7c7b07c8d9dd6678e6dfc58311112636244040c4",
+    "prediction_rows": 272880,
+    "sealed": "3280c05e0b03044f37259d54ee210b9205fe4756b41e12be1e46e745c7996739",
+    "validation_bypass_verified": true
+  },
+  "scope": "GSE90063 zero only",
+  "scored": {
+    "archived": "9124717286c2c09e830f62e896b04f217e0b29daca04bc23f49f6ce181ec2ed6",
+    "batches": 5544,
+    "code": "6a46bd07fcee827da6cd74a4db0df4be6651ed328cdfef2ba58218ff9628e273",
+    "files": {
+      "by_batch.csv": "00e08887c988f3c67d07237ee211cbc0e4b041c0fc14d111d32c78f34dd8614a",
+      "curves.csv": "6fb05c6f73960de9519a4ea079588b7684c2d9fb63470b1b4e6e3e60ec820bdf",
+      "projections.csv": "b0f66534a9a62d43eae623af3265e37b09792620350aeb2ff6fd58e1cad545e9",
+      "runs.csv": "a6d9ca440bcb11418082a2391fe1503a274d87a347b7844d42b532f4658b1c41",
+      "summary.csv": "18c05e3ee88960b79ceaeb205c0569e8e4c530ac0a15e48494045abdb01ae51e"
+    },
+    "independent_errors": {
+      "cos": 5.551115123125783e-16,
+      "mmd": 4.513102563663551e-06,
+      "mmd256": 6.032690958335252e-06,
+      "rmse": 5.551115123125783e-17
+    },
+    "max_log_delta": 2.592070336149277e-09,
+    "predicted_rows": 300168,
+    "runs": 792,
+    "source": "3280c05e0b03044f37259d54ee210b9205fe4756b41e12be1e46e745c7996739",
+    "time": "2026-12-20T20:40:41+08:00",
+    "trace_rows": 100542
+  },
+  "sealed": {
+    "index": "7b301872211487f9e11ad626a4a1129ddfec345ac4eacb89ff6e95c6c4f3973c",
+    "lock": "9b2dcd18c1c56b1e45fb60bf430f100d0404fe33e01ebc29fd2fbdcc76993066",
+    "n": 720,
+    "time": "2026-12-20T20:39:38+08:00"
+  },
+  "supplemental_files_sha256": {
+    "by_batch.csv": "4b0d658136b7586ff19fab62a6dbdb94b54da4b1b8b2907b50031eb6dfee9d2e",
+    "comparison.csv": "e53555274eb0e335b9d4fb72d0e145544a93727afda947a87a7f5cafc6f3351f",
+    "curves.csv": "da2bc9a23b817048ef1c70f7b942e4215c24c2ac76240917d1b49e4c40b336f0",
+    "runs.csv": "c1e3dd6769956339d93b231f8b70f5b339b980f8e0e79ddb20f650323b829fb9",
+    "summary.csv": "a3507ee34fe881910ced8f6c8b7f42c02ee8c3872cb7203377cbfd1d2e86078a"
+  },
+  "training_inputs": {
+    "arms": {
+      "DiffAtt": "差分注意力",
+      "FANDec": "傅里叶特征",
+      "GateAtt": "门控注意力",
+      "HyperMix": "动态残差混合",
+      "MultiCh": "双路通道调节",
+      "OutDetect": "表达强度软门",
+      "OutScale": "逐基因效应缩放",
+      "OutSelect": "弱响应选择性调节",
+      "RatDec": "分组有理激活",
+      "StarDec": "乘法交互"
+    },
+    "backbone": {
+      "models/latent_additive.py": "340c97cec49604acbc7be63578e84bc986f5ffd7bd27b5e76f38728cf04ac310",
+      "nn/decoders.py": "5a195ee38b35a510b9e0fa5b3a52935c3648761e538297120a5804b1d8b21c80",
+      "nn/mlp.py": "49b3c434c850a6d596077852b2e0054a414691936cf896cd1b5a54631dac85ea"
+    },
+    "cuda": "12.8",
+    "files": {
+      "design/counts.csv": "2e2a804f5e3507079820fb2de1c3d738bb5a3c316f9adab9b4e2591e1775d3f9",
+      "design/folds.csv": "256c569238e54f2c173d6503dc659f229e5a00e0c40ad802588e885cba269e1f",
+      "design/origins.csv": "4b6cc67c61e00c6b2c1be63f7254a0f07e31cc5a5c94821797940a30a4c753ff",
+      "design/reused.csv": "7c5b3f231afc4f9ba776547c79d10d752049d558e6c671923a46c35bc9e33fff",
+      "design/training.lock.json": "4559f857b19fa17daa4cef4da89ce199ef63cb7385cbba592e17ff00347f60d8",
+      "src/common17.py": "c742e73296cfbbd5f7198c6336366d925bc3daf1d2c70357b5577814048789cc",
+      "src/logfc17.py": "7e2b629f5b6cebb42c16a3de43d6255620e59f4ccbcd77cd90f3f5e0b06f696f",
+      "src/mmdten.py": "9e3e79ec834abdffa6ea9ceb80d6cea3c9ae29b852e15459796b4b71dd989362",
+      "src/module345.py": "e80a0586e373068c75c178ad7c7b07c8d9dd6678e6dfc58311112636244040c4",
+      "src/stage345_fit.py": "d7d383d3827450f558607c31857a0947995deeb979db721d13b58cb0c16a1ce7",
+      "src/stage345_score.py": "6a46bd07fcee827da6cd74a4db0df4be6651ed328cdfef2ba58218ff9628e273",
+      "stage345/plan.md": "bca787afd38b6c8f69287fa2440d1ce48c29b2e469ea53990712a3e5d7930c6f"
+    },
+    "gpu": "NVIDIA GeForce RTX 5070",
+    "params": {
+      "DiffAtt": 1536,
+      "FANDec": 3072,
+      "GateAtt": 1280,
+      "HyperMix": 32,
+      "MultiCh": 512,
+      "OutDetect": 2000,
+      "OutScale": 2000,
+      "OutSelect": 2000,
+      "RatDec": 3083,
+      "StarDec": 3072
+    },
+    "seeds": [
+      42,
+      314,
+      2718,
+      51735,
+      44345,
+      37769
+    ],
+    "torch": "2.8.0+cu128",
+    "units": [
+      "zero__panel1__GSE90063_Nfkb1",
+      "zero__panel1__GSE90063_Stat1",
+      "zero__panel1__GSE90063_Stat3",
+      "zero__panel2__GSE90063_Nfkb1",
+      "zero__panel2__GSE90063_Rel",
+      "zero__panel2__GSE90063_Stat1",
+      "zero__panel3__GSE90063_Nfkb1",
+      "zero__panel3__GSE90063_Spi1",
+      "zero__panel3__GSE90063_Stat1",
+      "zero__panel4__GSE90063_Maff",
+      "zero__panel4__GSE90063_Nfkb1",
+      "zero__panel4__GSE90063_Stat1"
+    ]
+  }
+}

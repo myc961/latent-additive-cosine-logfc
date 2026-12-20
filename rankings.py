@@ -3,6 +3,7 @@ import csv
 import gzip
 import re
 import method_guide as guide
+import stage345_index as ext
 from pathlib import Path
 from collections import defaultdict
 from statistics import fmean, stdev
@@ -56,6 +57,8 @@ def generate(render=False):
         'width':'A1-1 Wide64 Wide128 Wide256 Norm64 Norm128 Norm256',
         'pairs':'Sum96 Mul96 Rank2 Cross2 SiLU AGLU','weights':'DyT DoRA VeRA',
         'training':'C5 ConR Ortho Monge','tuning':' '.join(parent)}.items() for k in ls.split()}
+    hist_ref=ext.supplement(read,r,names,pos,anchors,full,N,S)
+    assert len(names)==50 and len(r)==3600
     assert set(anchors)==set(names)==set(a for a,_,_ in r)
     values={k:tuple(float(t[m])for m in MET)for k,t in r.items()}
     def avg(a,g,ss=S,ref=None):
@@ -89,7 +92,7 @@ def generate(render=False):
                '|---|---|---:|---:|---:|---:|---:|---|']
         best=[fn(avg(a,g)[i] for a in names)for i,fn in enumerate([max,min,min])]
         for a in order(g):
-            marker='🟦' if a.endswith('BB') else '🟨' if a in parent else '⬜' if a=='Base'else '🟩'
+            marker='🟪' if a in ext.NEW else '🔹' if a in ext.HISTORY else '🟦' if a.endswith('BB') else '🟨' if a in parent else '⬜' if a=='Base'else '🟩'
             title=label(a)
             if a=='Base':title='**原版 '+title+'**'
             v=avg(a,g)
@@ -97,24 +100,28 @@ def generate(render=False):
             rise=f'{rises(a,g)}/{len(g)}'if a!='Base' else '—'
             table.append(f'| {marker} [{title}](methods/{a}.md) | {pos[a]} | {scores} | {change(a,g)} | {rise} | {note(a,g)} |')
         return table
-    nav='[小样本 9 方向](README.md#ranking) · [全部 12 方向](all.md) · [方法与论文](sources.md) · [BB 约束](methods/BB.md) · [同起点对照](byloss/README.md) · [逐靶曲线](byloss/plots/README.md) · [复算](byloss/protocol.md#verify)'
-    legend='🟩 独立改动　🟨 普通微调　🟦 加约束微调　⬜ 原版。按 **Cosine logFC** 降序，粗体为各列最优。Δ 和上涨方向均按同范围、同种子下的余弦与原版比较。点击方法名查看论文出处、接入步骤、选轮依据、逐靶结果与损失曲线。'
+    nav='[小样本 9 方向](README.md#ranking) · [全部 12 方向](all.md) · [③④⑤ 新实验与曲线](stage345/README.md) · [方法与论文](sources.md) · [BB 约束](methods/BB.md) · [同起点对照](byloss/README.md) · [逐靶曲线](byloss/plots/README.md) · [复算](byloss/protocol.md#verify)'
+    legend='🟪 本轮新训练　🔹 历史补录　🟩 已有独立改动　🟨 普通微调　🟦 加约束微调　⬜ 原版。按 **Cosine logFC** 降序，粗体为各列最优。Δ 和上涨方向均按同范围、同种子下的余弦与原版比较。点击方法名查看论文出处、接入步骤、选轮依据、逐靶结果与损失曲线。'
     flow='**① 对照与扰动输入 → ② 两个 MLP 提取特征 → ③ 逐维相加 → ④ 原 MLP 解码 → ⑤ 扰动后基因表达**。⑥ 表示训练损失或参数更新。'
     def intro(g):
         is_small=g==small
         title='小样本 9 个方向'if is_small else '全部 12 个方向'
         scope='第 2、3、4 组的三靶训练细胞分别有 35、30、29 个。' if is_small else '包含第 1 组的 157 个三靶训练细胞，以及第 2、3、4 组的 35、30、29 个。'
         win=order(g)[0]
+        new_best=next(a for a in order(g) if a in ext.NEW)
+        summary=f'本轮单独测试了 **10 个新改法**，其中 [**{new_best}**](methods/{new_best}.md) 的余弦最高，为 **{avg(new_best,g)[0]:.6f}**（较原版 {change(new_best,g)}）。另补录 5 项历史实验。[查看新增结果与对照](stage345/README.md) · [训练与验证曲线 PDF](stage345/curves.pdf)'
+
+        if is_small:
+            summary=summary.replace('另补录',f"其 MMD PCA 略升。[OutDetect](methods/OutDetect.md) 的三项指标均改善，余弦提高 {diff('OutDetect',g)[0]:.6f}。另补录")
         return ['# LatentAdditive · GSE90063 单靶零测','',nav,'','<a id="byloss"></a>','<a id="ranking"></a>','',
-                '## '+title+' · 合并评分与取舍','',flow,'',scope+f'共 **35 个配置**，每项 {len(g)} 个方向 × 6 个种子。隐藏目标的单靶训练和验证细胞均为 0。','',
-                f"原版 Cosine logFC 为 **{avg('Base',g)[0]:.6f}**。[{label(win)}](methods/{win}.md) 排名第一，达到 **{avg(win,g)[0]:.6f}**（{change(win,g)}）。"+
-                ('两项误差也最低。' if is_small else '两项误差最低的是 [A1＋约束](methods/A1BB.md)。'),'',
+                '## '+title+' · 合并评分与取舍','',flow,'',scope+f'共 **50 个配置**，每项 {len(g)} 个方向 × 6 个种子。隐藏目标的单靶训练和验证细胞均为 0。','',
+                f"原版 Cosine logFC 为 **{avg('Base',g)[0]:.6f}**。[{label(win)}](methods/{win}.md) 排名第一，达到 **{avg(win,g)[0]:.6f}**（{change(win,g)}）。",'',summary,'',
                 legend,'',*ranking(g),'',
                 '三个指标先在同批次内评分，再对 7 个捕获批次、还原方向和 6 个种子等权汇总。表中差值按未取整的成对结果计算。三项均改善表示余弦上升、两项误差下降，方向一致数表示同一方向三项都改善的次数。','']
     page('all.md',intro(full)+['[小样本排名](README.md#ranking) · [对照与消融](README.md#paired) · [各组三指标](byloss/README.md) · [可复算汇总](ranking.csv)'])
-    home=intro(small)+['[含第 1 组的全部 12 方向排名](all.md) · [35 项汇总 CSV](ranking.csv) · [29 个起始配置](byloss/earlier/README.md) · [6 个微调配置及其起点](byloss/README.md)','',
+    home=intro(small)+['[含第 1 组的全部 12 方向排名](all.md) · [50 项汇总 CSV](ranking.csv) · [29 个起始配置](byloss/earlier/README.md) · [6 个微调配置及其起点](byloss/README.md) · [10 个新配置和 5 个补录配置](stage345/README.md)','',
         '<a id="paired"></a>','','## 对照与消融','',
-        '**小样本组的增益主要来自同批次约束。** 保留原版结构，加入约束比普通微调提高 '+f"{diff('BaseBB',small,'BaseFT')[0]:.6f}。两边都加约束时，A1 的编码改动额外提高 {diff('A1BB',small,'BaseBB')[0]:.6f}，有 {rises('A1BB',small,'BaseBB')}/9 个方向提高。仅看相对未微调原版的差值，无法分清两个改动各自的贡献。",'',
+        '**小样本组中，A1＋BB 的增益主要来自同批次约束。** 保留原版结构，加入约束比普通微调提高 '+f"{diff('BaseBB',small,'BaseFT')[0]:.6f}。两边都加约束时，A1 的编码改动额外提高 {diff('A1BB',small,'BaseBB')[0]:.6f}，有 {rises('A1BB',small,'BaseBB')}/9 个方向提高。仅看相对未微调原版的差值，无法分清两个改动各自的贡献。",'',
         '| 小样本组内比较 | 比较内容 | Δ Cosine logFC ↑ | Δ MMD PCA ↓ | Δ RMSE ↓ | 余弦上涨种子 |',
         '|---|---|---:|---:|---:|---:|']
     for a,b,t in [('BaseBB','BaseFT','只加约束'),('A1BB','A1FT','只加约束'),('A12BB','A12FT','只加约束'),('A1BB','BaseBB','固定约束，改编码'),('A12BB','BaseBB','固定约束，改编码')]:
@@ -123,6 +130,7 @@ def generate(render=False):
         '[![约束与编码改造相对各自对照的变化，按还原方向和批次展示](byloss/plots/directions.png)](byloss/plots/README.md)','',
         '## 两路输入如何得到表达预测','',
         '\x60\x60\x60mermaid','flowchart LR','  X["① 对照表达"] --> E["② 表达 MLP"]','  T["① 扰动标签"] --> P["② 扰动 MLP"]','  P --> R["A1 或 A1-2 编码改动"]','  P --> A["③ 逐维相加"]','  R -.->|可选增量| A','  E --> A','  A --> D["④ 原 MLP 解码"] --> Y["⑤ 表达预测"]','  Y -.-> L["⑥ 训练损失"]','  H["同批可见单靶与对照"] -.->|仅加约束时| L','\x60\x60\x60','',
+        '本轮分别改动③两路融合、④解码隐藏层或⑤原解码值的输出变换，每次只改一处。各项没有叠加图中的 A1 或 BB。详见[三处接法](stage345/README.md)。','',
         '原版直接将两路编码相加。A1 和 A1-2 在相加前修改扰动表示。同批次约束只在训练阶段提供参照，推断时没有新的输出网络。可查阅[具体接法与出处](sources.md)、[编码器实现](byloss/encoders.md)和[约束公式](byloss/protocol.md)。','',
         '## 训练与还原效果','',
         '下图展示第 1 组 Stat3 的普通微调和约束微调。该方向属于全部 12 方向，不计入小样本榜。可逐一查看[12 个方向的分数和训练曲线](byloss/plots/README.md)，或直接点击评分表中任一配置查看 6 个种子的轨迹。','',
@@ -136,6 +144,7 @@ def generate(render=False):
             lines.append(','.join(map(str,[name,i,a,len(g),6,*avg(a,g),*diff(a,g),rises(a,g),sum(x>0 for x in seeds(a,g))])))
     page('ranking.csv',lines)
     page('sources.md',guide.source_index(names,anchors,parent,pairs,pos,r))
+    page('stage345/README.md',ext.report(avg,diff,small,full,seeds,rises,r))
     page('methods/BB.md',guide.bb_document(r,small,full,avg,diff,rises,seeds))
     logs=defaultdict(list)
     for row in read(B/'data/curves.csv'):
@@ -149,6 +158,7 @@ def generate(render=False):
                 logs[a,row['unit'],int(row['seed'])].append(row)
         assert (ROOT/'curves'/(a+'.png')).stat().st_size>10000
         fcsv='../byloss/data/runs.csv' if ft else '../byloss/earlier/runs.csv'
+        if a in ext.CANDIDATES:fcsv='../stage345/runs.csv'
         extra={int(t['parameters'])-627984 if ft else int(t['extra'])for (c,_,_),t in r.items()if c==a}
         assert len(extra)==1
         out=guide.intro(a,names,pos[a],extra.pop(),parent,pairs,anchors,fcsv,url,r,logs,full,small,diff,rises,seeds)
@@ -158,6 +168,7 @@ def generate(render=False):
             tail=f'{sum(x>0 for x in ds)}/6 | {stdev(ds):.6f}' if a!='Base'else '— | —'
             out.append(f'| {n} | {nums(avg(a,g))} | {change(a,g)} | {tail} |')
         out+=guide.comparison(a,parent,pairs,small,full,diff,rises,seeds)
+        out+=ext.contrasts(a,hist_ref,small,full,r,S)
         out+=['','## 逐靶结果','',
               '每个还原方向取六个种子的均值。三靶训练数只计三个靶点同时出现的细胞。差值以对应方向未微调的原版为参照。','',
               '| 组 | 三靶组合 | 目标 | 三靶训练数 | 单靶测试数 | Cosine logFC ↑ | MMD PCA ↓ | RMSE ↓ | 余弦较原版 |','|---:|---|---|---:|---:|---:|---:|---:|---:|']
@@ -183,4 +194,4 @@ def generate(render=False):
             out.append(f"| {f['panel']} | {f['target']} | "+' | '.join(cells)+' |')
         page('methods/'+a+'.md',out+['','选中最后一'+unit+'不能单独证明收敛。各次训练只用可见条件的验证 MSE 选择模型。'])
     assert set(logs)==set(r)
-    print('Verified 35 configurations, 2520 evaluations,',sum(map(len,logs.values())),'logged points.')
+    print('Verified 50 configurations, 3600 evaluations,',sum(map(len,logs.values())),'logged points.')
