@@ -1,105 +1,134 @@
-# 35 个配置的改动位置与依据
+# LatentAdditive · 35 个配置的改动与出处
 
-[首页评分](README.md) · [29 个起始配置](byloss/earlier/README.md) · [微调对照](byloss/README.md) · [实验设计与指标](byloss/protocol.md)
+[首页评分](README.md#ranking) · [全部 12 方向](all.md) · [BB 独立说明](methods/BB.md) · [划分与指标](byloss/protocol.md) · [文献表](#papers)
 
-**怎么读这张表**　代号对应本项目的实验配置。文献链接指向借鉴的机制，表中的接入位置、维度和训练规则以本项目实现为准。分数均来自 GSE90063 单靶零测，不能用来判断原论文任务的复现效果。
+点配置名称可直接查看原论文、实际接法、Stat3 预测示例、检查点、测试分数与损失曲线。表中的代号用于本项目，同一论文可启发多个对照。期刊和会议只对应来源论文。三项成绩均为本项目在 GSE90063 上的零测结果，不能当作论文原任务的复现成绩。
 
-[主干](#backbone) · [输入与解码](#inputs) · [靶点共享](#sharing) · [宽度](#width) · [成对比较](#pairs) · [权重与归一化](#weights) · [训练目标](#training) · [微调](#tuning)
+[主干](#backbone) · [输入与解码](#inputs) · [靶点共享](#sharing) · [宽度与尺度](#width) · [成对比较](#pairs) · [权重与归一化](#weights) · [训练损失与梯度](#training) · [微调对照](#tuning)
+
+① 输入 → ② 两路 MLP 分别编码 → ③ 逐维相加 → ④ 原 MLP 解码 → ⑤ 表达预测。⑥ 是损失或更新规则。
+
+各配置都更新原有的 627,984 个主干参数。下表只统计增加的可训练参数，取自[逐次训练记录](byloss/earlier/runs.csv)的 extra 列。参数量不同也可能影响表现。训练增广、损失和梯度处理只在训练时使用。
 
 <a id="backbone"></a>
 
-## 原版对照
+## 主干
 
-**Base** 使用 [PerturBench 的 LatentAdditive](https://proceedings.neurips.cc/paper_files/paper/2025/hash/8aee537279a66ced96319dfca3c00002-Abstract-Datasets_and_Benchmarks_Track.html)。① 对照表达和扰动标签输入 → ② 两个 MLP 分别编码 → ③ 两个 32 维向量逐维相加 → ④ 原 MLP 解码 → ⑤ 预测 2,000 个基因的扰动后表达。⑥ 表示训练损失或参数更新。
-
-主干的 627,984 个可训练参数参与更新。下表的参数量只计相对 Base 新增的可训练参数，见[逐次训练记录的 extra 列](byloss/earlier/runs.csv)。主干改动保留到预测阶段，训练增广、损失和梯度处理只在训练时使用。不同配置的容量可能不同，成绩差异不能单独归因于结构。
+| 配置与详情 | 改动位置与做法 | 新增参数 | 论文出处及年份 |
+|---|---|---:|---|
+| [PerturBench LatentAdditive](methods/Base.md) | **原版**。表达 MLP 读取一个对照细胞的 2,000 个基因和 7 位批次标记。扰动 MLP 读取三个靶点的 0/1 标签。两路各得到 32 维向量，逐维相加后再拼上批次标记，原 MLP 解码器输出 2,000 个基因的表达。训练沿用高斯重建目标。 | 0 | 主干论文。[Yan Wu 等](https://proceedings.neurips.cc/paper_files/paper/2025/hash/8aee537279a66ced96319dfca3c00002-Abstract-Datasets_and_Benchmarks_Track.html) · NeurIPS 2025 · Datasets and Benchmarks Track（会议） |
 
 <a id="inputs"></a>
 
 ## 输入与解码
 
-|代号|改动位置与做法|新增参数|依据及迁移范围|
+| 配置与详情 | 改动位置与做法 | 新增参数 | 论文出处及年份 |
 |---|---|---:|---|
-|I1|① 从三位标签推导“有无扰动”，通过一列共享权重送入扰动编码器首层。预测时保留。|128|[Systema](https://pmc.ncbi.nlm.nih.gov/articles/PMC13271886/) 讨论多种扰动共有的变化。新增标记由本项目设计。|
-|Aug|① 把同批训练对照随机分半，取两半均值差的四分之一，随机加到或减自训练输入。预测用原始对照。|0|[scTab](https://www.nature.com/articles/s41467-024-51059-5) 使用跨供体表达差增广。本项目改用同批对照。|
-|H4|④ 用扰动编码产生缩放和平移量，加在原解码器第二次归一化后、ReLU 前。|8,192|借鉴 [FiLM](https://aaai.org/papers/11671-film-visual-reasoning-with-a-general-conditioning-layer/) 的逐特征调节，位置和零初始化由项目确定。|
+| [I1 · 有无扰动标记](methods/I1.md) | **① 扰动输入**。在三位标签之外，派生一位“至少一个靶点被扰动”。对照取 0，其余取 1。它乘上一列从零开始学习的 128 维权重，加到扰动编码器第一层。Systema 研究共同变化对评估的影响，这列输入由本项目提出。 | 128 | 问题启发，输入列由本项目设计。[Ramon Viñas Torné 等](https://www.nature.com/articles/s41587-025-02777-8) · Nature Biotechnology 44（期刊，2025 在线，2026 卷期） |
+| [Aug · 同批对照增广](methods/Aug.md) | **① 训练输入**。每个捕获批次的训练对照固定分成两半，取两半均值差的四分之一。训练时随机把这个差向量加到或减自输入，负值截为 0。实测训练响应和扰动标签不变。原文跨供体的操作在这里改为同批次分半。 | 0 | 借用表达差增广。[Felix Fischer 等](https://www.nature.com/articles/s41467-024-51059-5) · Nature Communications 15（期刊，2024） |
+| [H4 · 解码器条件调节](methods/H4.md) | **④ 解码器**。把 32 维扰动表示送入一个零初始化的线性层，产生 128 个尺度修正和 128 个偏移。在解码器第二次归一化后、ReLU 前，把每个隐藏值乘以 1 加对应尺度修正，再加偏移。位置和初始化由本项目确定。 | 8,192 | 移植逐特征调节。[Ethan Perez 等](https://aaai.org/papers/11671-film-visual-reasoning-with-a-general-conditioning-layer/) · AAAI 2018（会议） |
 
 <a id="sharing"></a>
 
-## 在不同组合中共享靶点信息
+## 靶点共享
 
-这五项都改在②扰动编码出口、③两路相加之前。以隐藏单靶 A 为例，组合训练时可以使用 B 或 C 的搭档信息。只输入 A 时，A1 和 A1-2 的搭档修正自然为零，仍使用训练出的 A 向量。[查看编码运算](byloss/encoders.md)
+[查看 A1 和 A1-2 编码运算](byloss/encoders.md)。两者在只输入单靶时，搭档项自然为零，共享靶点向量仍参与预测。
 
-|代号|共享了什么|新增参数|依据及迁移范围|
+| 配置与详情 | 改动位置与做法 | 新增参数 | 论文出处及年份 |
 |---|---|---:|---|
-|A1|同一靶点复用一个向量，根据同时出现的其他靶点修正贡献，再投影到原扰动编码。|2,144|[InDyVAE](https://pubmed.ncbi.nlm.nih.gov/42976571/) 启发个体与组合分开建模。这里使用轻量投影。|
-|A1-2|沿用 A1，用本折双靶和三靶训练细胞数计算一个固定系数，减弱搭档修正。|2,144|本项目的固定衰减对照，参数量与 A1 相同。|
-|E3|沿用 A1-2 的搭档系数，从组合标签学习三个增益，分别调节靶点的共享向量。|2,156|本项目设计。与 A1-2 比较，可检验按组合调节共享强度的作用。|
-|Graph|仅用训练对照构建 64 个基因的共表达图，用图注意力提取批次特征，与扰动投影逐维相乘。|16,512|借鉴 [PrePR-CT](https://www.nature.com/articles/s42256-026-01202-2) 的对照共表达图。只使用当前三靶组的数据。|
-|Reuse|每个靶点复用一个读取对照编码的小网络，激活的各网络输出相加。|3,120|借鉴 [Pruthi 与 Jensen](https://proceedings.mlr.press/v275/pruthi25a.html) 的模块化组合思路。共享量随对照细胞状态变化。|
+| [A1 · 共享靶点向量与搭档修正](methods/A1.md) | **② 扰动编码**。为三个靶点各学一个 32 维向量。出现的靶点先贡献自身向量，再根据其余搭档向量的和计算逐维修正。把两部分合并后投影，加到原扰动编码上。共享向量、搭档修正和投影是本项目的实现，保留 LatentAdditive 解码器。 | 2,144 | 借鉴组合成员的交互建模。[Qi Yu 等](https://doi.org/10.1016/j.compbiolchem.2026.109514) · Computational Biology and Chemistry（期刊，2026 年 10 月在线，编入 2027 年第 126 卷） |
+| [A1-2 · 固定弱化搭档修正](methods/A1-2.md) | **② 扰动编码**。在本折取三个双靶和一个三靶的训练细胞数。用每组数量除以它与四组数量中位数之和，再按组内细胞数加权平均，得到一个固定系数。A1 的搭档项乘这个系数，自身向量不变。同一折内所有组合使用同一个系数。 | 2,144 | 本项目对 A1 的固定衰减对照。[Qi Yu 等](https://doi.org/10.1016/j.compbiolchem.2026.109514) · Computational Biology and Chemistry（期刊，2026 年 10 月在线，编入 2027 年第 126 卷） |
+| [E3 · 按组合调整共享强度](methods/E3.md) | **② 扰动编码**。保留 A1-2 的固定搭档系数。由三位扰动标签经一个带偏置的 3→3 线性层，再经 sigmoid 乘 2，得到三个初始为 1 的增益。只对激活靶点的自身向量加权。与 A1-2 相比，额外使用 12 个参数。 | 2,156 | 本项目在 A1-2 上设计的可学习增益。[Qi Yu 等](https://doi.org/10.1016/j.compbiolchem.2026.109514) · Computational Biology and Chemistry（期刊，2026 年 10 月在线，编入 2027 年第 126 卷） |
+| [Graph · 对照共表达图注意力](methods/Graph.md) | **② 扰动编码**。只用 379 个训练对照。按批次中心化后，取残差方差最大的 64 个基因。每个基因按绝对相关选 6 个邻居（含自己），再把边对称化。用各批的均值和标准差作为节点特征，经图注意力得到 32 维批次向量。它调节标签投影，再把增量加到扰动编码。64 个基因仅用于建图。 | 16,512 | 迁移对照共表达图和图注意力。[Reem Alsulami 等](https://www.nature.com/articles/s42256-026-01202-2) · Nature Machine Intelligence 8（期刊，2026） |
+| [Reuse · 靶点子网络复用](methods/Reuse.md) | **② 扰动编码**。为每个靶点分配一个 32→16→32 的 SiLU 网络，输入原对照编码。同一靶点在所有包含它的组合中共用参数。把标签激活的子网络输出相加，作为原扰动编码的增量，各子网络末层从零开始。 | 3,120 | 迁移可复用的组件网络。[Purva Pruthi、David Jensen](https://proceedings.mlr.press/v275/pruthi25a.html) · CLeaR 2025（会议，PMLR 275） |
 
 <a id="width"></a>
 
-## 共享映射的宽度与尺度
+## 宽度与尺度
 
-在②扰动编码出口，先把激活靶点的向量相加，再经共享线性映射投到 32 维。拓宽中间层借鉴 [MLET](https://proceedings.mlr.press/v222/deng24a.html) 对低频类别的嵌入分解。这里保留三位扰动标签，未使用推荐系统数据。
-
-|中间维度|不缩放的配置|固定缩放的配置|每项新增参数|
-|---:|---|---|---:|
-|32|A1-1|比例为 1，复用 A1-1|1,120|
-|64|Wide64|Norm64|2,240|
-|128|Wide128|Norm128|4,480|
-|256|Wide256|Norm256|8,960|
-
-A1-1 仅保留共享表示。Wide 与同宽 Norm 从相同初值分别训练。Norm 是本项目的尺度对照，用同种子 32 维表示与当前表示的初始元素绝对值之和的比值缩放增量，训练和预测时都固定。
+| 配置与详情 | 改动位置与做法 | 新增参数 | 论文出处及年份 |
+|---|---|---:|---|
+| [A1-1 · 32 维共享映射](methods/A1-1.md) | **② 扰动编码**。从训练开始就去掉 A1 的搭档项。每个靶点保留一行 32 维向量，按标签选出后求和，经共享的 32×32 投影加回原扰动编码。这个配置同时是宽度实验的 32 维参照。 | 1,120 | 本项目对 A1 做的简化对照。[Qi Yu 等](https://doi.org/10.1016/j.compbiolchem.2026.109514) · Computational Biology and Chemistry（期刊，2026 年 10 月在线，编入 2027 年第 126 卷） |
+| [Wide64 · 64 维共享映射](methods/Wide64.md) | **② 扰动编码**。为三个靶点各学一个 64 维向量。根据扰动标签求和，再用共享的 64×32 线性映射投回 32 维，作为扰动编码的增量。投影权重从零开始，额外分支不加固定缩放。原论文中的推荐类别在这里对应扰动靶点，不使用推荐数据。 | 2,240 | 借鉴多层嵌入训练。[Zihao Deng 等](https://proceedings.mlr.press/v222/deng24a.html) · ACML 2023（会议，论文集 PMLR 222 于 2024 年出版） |
+| [Norm64 · 64 维初始尺度校准](methods/Norm64.md) | **② 扰动编码**。为三个靶点各学一个 64 维向量。根据扰动标签求和，再用共享的 64×32 线性映射投回 32 维，作为扰动编码的增量。取同种子 32 维初始向量的元素绝对值总和，除以当前宽度的对应总和。该比值从训练开始就固定，用于缩放投影结果。缩放规则由本项目设计。 | 2,240 | 本项目同宽缩放对照。[Zihao Deng 等](https://proceedings.mlr.press/v222/deng24a.html) · ACML 2023（会议，论文集 PMLR 222 于 2024 年出版） |
+| [Wide128 · 128 维共享映射](methods/Wide128.md) | **② 扰动编码**。为三个靶点各学一个 128 维向量。根据扰动标签求和，再用共享的 128×32 线性映射投回 32 维，作为扰动编码的增量。投影权重从零开始，额外分支不加固定缩放。原论文中的推荐类别在这里对应扰动靶点，不使用推荐数据。 | 4,480 | 借鉴多层嵌入训练。[Zihao Deng 等](https://proceedings.mlr.press/v222/deng24a.html) · ACML 2023（会议，论文集 PMLR 222 于 2024 年出版） |
+| [Norm128 · 128 维初始尺度校准](methods/Norm128.md) | **② 扰动编码**。为三个靶点各学一个 128 维向量。根据扰动标签求和，再用共享的 128×32 线性映射投回 32 维，作为扰动编码的增量。取同种子 32 维初始向量的元素绝对值总和，除以当前宽度的对应总和。该比值从训练开始就固定，用于缩放投影结果。缩放规则由本项目设计。 | 4,480 | 本项目同宽缩放对照。[Zihao Deng 等](https://proceedings.mlr.press/v222/deng24a.html) · ACML 2023（会议，论文集 PMLR 222 于 2024 年出版） |
+| [Wide256 · 256 维共享映射](methods/Wide256.md) | **② 扰动编码**。为三个靶点各学一个 256 维向量。根据扰动标签求和，再用共享的 256×32 线性映射投回 32 维，作为扰动编码的增量。投影权重从零开始，额外分支不加固定缩放。原论文中的推荐类别在这里对应扰动靶点，不使用推荐数据。 | 8,960 | 借鉴多层嵌入训练。[Zihao Deng 等](https://proceedings.mlr.press/v222/deng24a.html) · ACML 2023（会议，论文集 PMLR 222 于 2024 年出版） |
+| [Norm256 · 256 维初始尺度校准](methods/Norm256.md) | **② 扰动编码**。为三个靶点各学一个 256 维向量。根据扰动标签求和，再用共享的 256×32 线性映射投回 32 维，作为扰动编码的增量。取同种子 32 维初始向量的元素绝对值总和，除以当前宽度的对应总和。该比值从训练开始就固定，用于缩放投影结果。缩放规则由本项目设计。 | 8,960 | 本项目同宽缩放对照。[Zihao Deng 等](https://proceedings.mlr.press/v222/deng24a.html) · ACML 2023（会议，论文集 PMLR 222 于 2024 年出版） |
 
 <a id="pairs"></a>
 
-## 三组编码对照
+## 成对比较
 
-均在②扰动编码内改动。每行的左侧为本项目设置的简单对照，右侧借用文献中的机制。括号内是新增参数量。
-
-|研究问题|简单对照|改造配置|借鉴依据|
-|---|---|---|---|
-|组合时相加还是相乘？|Sum96（96）把激活靶点的 32 维向量相加。|Mul96（96）将各向量加 1 后逐维连乘，最后减 1。|[Yu 等](https://arxiv.org/html/2406.05745v1#S2) 的干预因子连乘。这里不设时间顺序。|
-|低维表示要不要两两交互？|Rank2（70）将各靶点的二维向量相加再投影。|Cross2（134）增加对不同靶点两两乘积的投影。|[PolySAE](https://proceedings.mlr.press/v306/koromilas26a.html) 的低秩高阶项。这里只显式加入二阶项。|
-|激活函数的形状要不要学习？|SiLU（1）用可学习系数调整原 ReLU 与 SiLU 的输出差。|AGLU（3）额外学习激活的斜率和形状。|[Adaptive Parametric Activation](https://www.ecva.net/papers/eccv_2024/papers_ECCV/html/7153_ECCV_2024_paper.php) 提供激活函数。渐入系数由本项目加入。|
+| 配置与详情 | 改动位置与做法 | 新增参数 | 论文出处及年份 |
+|---|---|---:|---|
+| [Sum96 · 单靶向量求和](methods/Sum96.md) | **② 扰动编码**。为三个靶点各分配一个零初始化的 32 维向量，把出现者的向量求和，加到原扰动编码上。额外 96 个参数。论文提供的是乘法思路，相加对照由本项目设置。 | 96 | 本项目为 Mul96 设置的等参数对照。[Jialin Yu 等](https://proceedings.neurips.cc/paper_files/paper/2024/hash/d10c7e24c96db4b222688efd11b02940-Abstract-Conference.html) · NeurIPS 2024（会议） |
+| [Mul96 · 单靶因子相乘](methods/Mul96.md) | **② 扰动编码**。沿用 Sum96 的向量规模和零初值。把每个出现的靶点向量逐维加 1，连乘后减 1，再加到原扰动编码。例如两个向量相乘展开后，除两个自身项外还多一个逐维乘积。这里没有时序信息。 | 96 | 将时序因子乘积移到无序组合。[Jialin Yu 等](https://proceedings.neurips.cc/paper_files/paper/2024/hash/d10c7e24c96db4b222688efd11b02940-Abstract-Conference.html) · NeurIPS 2024（会议） |
+| [Rank2 · 秩二共享表示](methods/Rank2.md) | **② 扰动编码**。三个靶点各有一个二维向量。选出当前成员并求和，再用一个零初始化的 2×32 矩阵投影，加到原扰动表示。这里仅保留一次项，用作 Cross2 的参照。 | 70 | 本项目为 Cross2 设置的低维对照。[Panagiotis Koromilas 等](https://proceedings.mlr.press/v306/koromilas26a.html) · ICML 2026（会议，PMLR 306） |
+| [Cross2 · 秩二共享与交互](methods/Cross2.md) | **② 扰动编码**。保留 Rank2 的一次项。对所有不重复的成员对取二维向量的逐维乘积，求和后经另一张 2×32 投影加入扰动表示。三靶有三对，双靶有一对。原文的多项式解码思路在本项目用于扰动编码。 | 134 | 借用低秩二阶交互。[Panagiotis Koromilas 等](https://proceedings.mlr.press/v306/koromilas26a.html) · ICML 2026（会议，PMLR 306） |
+| [SiLU · 渐入固定形状激活](methods/SiLU.md) | **② 扰动编码**。在第二个 ReLU 位置，先计算 SiLU 与原 ReLU 输出的差，再乘一个从零开始学习、经 tanh 变换的系数，加回原输出。SiLU 的形状固定，仅新增一个可学习标量。训练依旧采用表达重建任务。 | 1 | 激活函数出处，渐入做法为项目对照。[Stefan Elfwing 等](https://www.sciencedirect.com/science/article/pii/S0893608017302976) · Neural Networks 107（期刊，2018，预印本 2017） |
+| [AGLU · 渐入可学形状激活](methods/AGLU.md) | **② 扰动编码**。沿用 SiLU 对照的第二个 ReLU 位置和渐入系数，再学习斜率和对数形状参数。初始斜率为 1、对数形状为 0，此时新激活与 SiLU 相同。三个标量在训练时共同更新。 | 3 | 移植可学习激活形状。[Konstantinos Panagiotis Alexandridis 等](https://www.ecva.net/papers/eccv_2024/papers_ECCV/papers/07153.pdf) · ECCV 2024（会议） |
 
 <a id="weights"></a>
 
-## 扰动编码器的权重与归一化
+## 权重与归一化
 
-|代号|② 中的改法|新增参数|依据及迁移范围|
+| 配置与详情 | 改动位置与做法 | 新增参数 | 论文出处及年份 |
 |---|---|---:|---|
-|DyT|保留第二个 LayerNorm，用可学习系数逐渐引入动态双曲正切输出。|258|借鉴 [Dynamic Tanh](https://arxiv.org/abs/2503.10622)，保留原归一化路径。|
-|DoRA|在 128 到 32 维映射中加入秩 8 的权重增量，分开学习幅度与方向。|1,312|借鉴 [DoRA](https://proceedings.mlr.press/v235/liu24bn.html)，从头训练，原权重也更新。|
-|VeRA|两层共享固定随机投影，每层分别学习低秩方向和输出的缩放。|272|借鉴 [VeRA](https://pure.uva.nl/ws/files/347194392/5820_VeRA_Vector_based_Random_.pdf#page=5)，原权重也更新。|
+| [DyT · 渐入动态双曲正切](methods/DyT.md) | **② 扰动编码**。保留扰动编码器第二个 LayerNorm。并行计算可调斜率的 tanh，再逐维缩放和平移。取新旧输出之差，乘从零开始的可学习系数后加回原层。斜率初值为 0.5。本项目未使用 Transformer 主干。 | 258 | 将动态双曲正切移入 MLP。[Jiachen Zhu 等](https://openaccess.thecvf.com/content/CVPR2025/papers/Zhu_Transformers_without_Normalization_CVPR_2025_paper.pdf) · CVPR 2025（会议） |
+| [DoRA · 幅度方向分解](methods/DoRA.md) | **② 扰动编码**。对 128→32 的输出权重加一个秩 8 的矩阵增量，逐行归一化，再乘各行单独学习的幅度。幅度初值取原行范数，低秩增量从零开始。本项目从头训练，原权重也更新。 | 1,312 | 迁移幅度与方向分解。[Shih-Yang Liu 等](https://proceedings.mlr.press/v235/liu24bn.html) · ICML 2024（会议，PMLR 235） |
+| [VeRA · 固定低秩缩放](methods/VeRA.md) | **② 扰动编码**。在两个 128→128 映射中共用一对固定的随机矩阵。每层各学 8 个中间缩放和 128 个输出缩放，输出缩放从零开始。两层共增加 272 个可训练参数，原权重仍更新。 | 272 | 迁移共享随机投影。[Dawid J. Kopiczko 等](https://proceedings.iclr.cc/paper_files/paper/2024/file/1b53ad08de383a049e9668a9d0b6a053-Paper-Conference.pdf) · ICLR 2024（会议） |
 
 <a id="training"></a>
 
-## 只改训练目标或梯度
+## 训练损失与梯度
 
-以下四项均位于⑥，新增可训练参数均为 0。预测时使用各自训练后的原版结构。
-
-|代号|训练时做了什么|依据及迁移范围|
-|---|---|---|
-|C5|在表达重建误差上加同条件多核分布损失。|受 [scDFM](https://proceedings.iclr.cc/paper_files/paper/2026/hash/75f029a1289a47aa99c86588239f0c12-Abstract-Conference.html) 启发。训练用的核与评分用的 MMD PCA 不同。|
-|ConR|对实测均值相差大、预测却相近的可见条件，加对比约束。|借鉴 [ConR](https://proceedings.iclr.cc/paper_files/paper/2024/file/704357127afabbd5a6eb979a57810767-Paper-Conference.pdf#page=4) 的配对规则。距离阈值和权重由本项目定义。|
-|Ortho|从矩阵梯度中去除沿权重方向的分量，再用 Adam 更新。|借鉴 [Prieto 等](https://proceedings.iclr.cc/paper_files/paper/2025/file/c9e6ac15e689e06139d7b39e1667b165-Paper-Conference.pdf#page=8) 的正交投影，偏置梯度保持原样。|
-|Monge|同批同条件内，比较两条预测保持原配对和互换后的传输代价，对更高的原配对代价加罚。|借鉴 [Conditional Monge Gap](https://www.nature.com/articles/s42256-026-01242-8)。二点近似和权重由本项目确定。|
+| 配置与详情 | 改动位置与做法 | 新增参数 | 论文出处及年份 |
+|---|---|---:|---|
+| [**BB · 同批次效应约束**](methods/BB.md) | ⑥ 训练损失。同批次的两个可见单靶分别减去对照，取两份效应的平均值作为参考。对隐藏单靶的预测效应与这个参考之间的平方偏差加罚。 | 0 | 本项目 [ByBatch 损失](https://github.com/myc961/latent-additive-neural-ablations/blob/aec7eb9e8fba5c9c300d7dce31fcf8216616469d/inside/code/legacy.py)，无独立论文。[只加 BB 的结果](methods/BaseBB.md) |
+| [Ortho · 正交梯度](methods/Ortho.md) | **⑥ 梯度更新**。反向传播之后、Adam 更新之前，对每个二维权重矩阵减去梯度沿该矩阵方向的投影。偏置等一维参数沿用原梯度。该操作改变更新方向，未增加新的损失项。 | 0 | 借用正交梯度更新。[Lucas Prieto 等](https://proceedings.iclr.cc/paper_files/paper/2025/file/c9e6ac15e689e06139d7b39e1667b165-Paper-Conference.pdf#page=8) · ICLR 2025（会议） |
+| [Monge · 同组二点配对约束](methods/Monge.md) | **⑥ 训练损失**。在同一捕获批次且同一扰动条件内选两个训练样本，用逐基因平方距离比较原配对与交换两个预测后的代价。只惩罚原配对多出的部分，取平均后乘 0.1 加到 MSE。没有有效配对时该项为 0。这里没有求解完整的最优传输问题。 | 0 | 用两种配对近似传输代价约束。[Alice Driessen 等](https://www.nature.com/articles/s42256-026-01242-8) · Nature Machine Intelligence 8（期刊，2026） |
+| [C5 · 多核分布损失](methods/C5.md) | **⑥ 训练损失**。在同一扰动条件内用四种带宽的高斯核比较预测与实测细胞群。每组至少两个有效细胞，按有效组内细胞数加权。把 0.5 倍的多核 MMD² 加到逐基因 MSE，没有合格组则只用 MSE。训练用表达空间的高斯核，表中 MMD PCA 用主成分空间的能量核。 | 0 | 只借用多尺度分布匹配。[Chenglei Yu 等](https://proceedings.iclr.cc/paper_files/paper/2026/hash/75f029a1289a47aa99c86588239f0c12-Abstract-Conference.html) · ICLR 2026（会议） |
+| [ConR · 可见条件对比约束](methods/ConR.md) | **⑥ 训练损失**。六个可见非对照条件形成 15 对。用它们的实测效应距离中位数作阈值。同条件样本作正对。两组各至少两个样本、实测距离超过阈值但预测距离没有超过时，作为负对。对归一化的扰动编码计算对比损失，以 0.001 的系数加到逐基因 MSE。 | 0 | 将不平衡回归的对比约束用于扰动条件。[Mahsa Keramati 等](https://proceedings.iclr.cc/paper_files/paper/2024/file/704357127afabbd5a6eb979a57810767-Paper-Conference.pdf) · ICLR 2024（会议） |
 
 <a id="tuning"></a>
 
-## 六个微调配置
+## 微调对照
 
-每行从同一个已训练检查点出发，分别继续训练 40 步。全部已有参数都更新，微调本身新增可训练参数为 0。按可见条件验证 MSE 选步。下表给出[逐次记录](byloss/data/runs.csv)中的实际代号。
+普通微调（FT）是继续训练的对照。BB 是同一阶段可加入的第⑥步损失。每行用相同起点分别训练 40 步，按非目标验证误差选步。第一行单独检验 BB，后两行检验它与编码改动的配合。
 
-|起点|普通微调（FT）|加同批次约束（BB）|预测时保留的结构|
+| 已训练的起点 | 普通微调 | 加 BB | 同起点比较 |
 |---|---|---|---|
-|[Base](byloss/methods/Base.md)|BaseFT|BaseBB|原版主干|
-|[A1](byloss/methods/A1.md)|A1FT|A1BB|原版主干和 A1 编码改动|
-|[A1-2](byloss/methods/A1-2.md)|A12FT|A12BB|原版主干和 A1-2 编码改动|
+| [Base](methods/Base.md) | [BaseFT](methods/BaseFT.md) | [BaseBB](methods/BaseBB.md) | [逐方向结果](byloss/methods/Base.md) |
+| [A1](methods/A1.md) | [A1FT](methods/A1FT.md) | [A1BB](methods/A1BB.md) | [逐方向结果](byloss/methods/A1.md) |
+| [A1-2](methods/A1-2.md) | [A12FT](methods/A12FT.md) | [A12BB](methods/A12BB.md) | [逐方向结果](byloss/methods/A1-2.md) |
 
-**约束从哪里来**　BB 沿用本项目早期 [ByBatch 的损失设计](https://github.com/myc961/latent-additive-neural-ablations/blob/aec7eb9e8fba5c9c300d7dce31fcf8216616469d/inside/code/legacy.py)。隐藏单靶 A 时，取同一捕获批次中可见单靶 B、C 相对训练对照的平均效应，作为预测 A 的参照。只在训练时加入偏离参照的惩罚，本轮没有接入旧版的批次特征修正层。详见[公式与选步](byloss/protocol.md)及[微调代码](byloss/update.py)。
+这六项沿用各自起点的主干和编码设计。微调本身没有新增可训练层。BB 的代码来源、公式、独立增量和训练曲线见 [BB 说明](methods/BB.md)。
 
-**怎样判断增益**　同一行 BB 与 FT 的差值衡量加约束的影响。同一列 A1 或 A1-2 与 Base 的差值衡量编码改动的附加收益。跨行又跨列的差值混合了两种变化。[查看配对结果](byloss/README.md)
+<a id="papers"></a>
+
+## 来源论文与原任务
+
+下表按借鉴的机制列出论文。自设对照只列与其有关的思想来源，具体实现以各配置页为准。
+
+| 论文 | 作者 | 期刊或会议及年份 | 原任务与方法 |
+|---|---|---|---|
+| [PerturBench: Benchmarking Machine Learning Models for Cellular Perturbation Analysis](https://proceedings.neurips.cc/paper_files/paper/2025/hash/8aee537279a66ced96319dfca3c00002-Abstract-Datasets_and_Benchmarks_Track.html) | Yan Wu 等 | NeurIPS 2025 · Datasets and Benchmarks Track（会议） | 统一比较单细胞扰动响应预测模型。LatentAdditive 是其中的基线之一，分别编码对照细胞和扰动，再把两种表示相加解码。 |
+| [Systema: a framework for evaluating genetic perturbation response prediction beyond systematic variation](https://www.nature.com/articles/s41587-025-02777-8) | Ramon Viñas Torné 等 | Nature Biotechnology 44（期刊，2025 在线，2026 卷期） | 研究遗传扰动评测中的共同变化，检验模型能否区分不同扰动的特异反应。 |
+| [scTab: Scaling cross-tissue single-cell annotation models](https://www.nature.com/articles/s41467-024-51059-5) | Felix Fischer 等 | Nature Communications 15（期刊，2024） | 在跨组织细胞注释中，利用同类细胞在不同供体间的表达差异构造训练样本。 |
+| [FiLM: Visual Reasoning with a General Conditioning Layer](https://aaai.org/papers/11671-film-visual-reasoning-with-a-general-conditioning-layer/) | Ethan Perez 等 | AAAI 2018（会议） | 在视觉问答中，把问题编码为逐特征的缩放和平移量，控制图像网络中间层的响应。 |
+| [InDyVAE: An interaction and dependency-aware variational autoencoder for single-cell perturbation response generation](https://doi.org/10.1016/j.compbiolchem.2026.109514) | Qi Yu 等 | Computational Biology and Chemistry（期刊，2026 年 10 月在线，编入 2027 年第 126 卷） | 用变分自编码器生成单细胞扰动响应，建模组合成员的相互作用以及细胞状态对响应的影响。 |
+| [Predicting and interpreting cell-type-specific drug responses in the small-data regime using inductive priors](https://www.nature.com/articles/s42256-026-01202-2) | Reem Alsulami 等 | Nature Machine Intelligence 8（期刊，2026） | 预测不同细胞类型的药物转录响应。用图注意力编码共表达关系，把细胞类型信息引入小样本预测。 |
+| [Compositional Models for Estimating Causal Effects](https://proceedings.mlr.press/v275/pruthi25a.html) | Purva Pruthi、David Jensen | CLeaR 2025（会议，PMLR 275） | 估计由多个组件构成的对象受到干预后的结果。各组件复用自己的预测网络，再按组合结构汇总。 |
+| [Enhancing Cross-Category Learning in Recommendation Systems with Multi-Layer Embedding Training](https://proceedings.mlr.press/v222/deng24a.html) | Zihao Deng 等 | ACML 2023（会议，论文集 PMLR 222 于 2024 年出版） | 在推荐系统点击率预测中，为稀有类别引入更宽的中间表示，通过两个矩阵的乘积学习类别嵌入。 |
+| [Structured Learning of Compositional Sequential Interventions](https://proceedings.neurips.cc/paper_files/paper/2024/hash/d10c7e24c96db4b222688efd11b02940-Abstract-Conference.html) | Jialin Yu 等 | NeurIPS 2024（会议） | 预测未见过的时序干预组合。将不同时间的干预因子逐维相乘，再结合个体特征预测结果。 |
+| [PolySAE: Modeling Feature Interactions in Sparse Autoencoders via Polynomial Decoding](https://proceedings.mlr.press/v306/koromilas26a.html) | Panagiotis Koromilas 等 | ICML 2026（会议，PMLR 306） | 为解释语言模型的内部表示，在稀疏自编码器的解码端用低秩分解表示二阶及更高阶特征交互。 |
+| [Sigmoid-weighted linear units for neural network function approximation in reinforcement learning](https://www.sciencedirect.com/science/article/pii/S0893608017302976) | Stefan Elfwing 等 | Neural Networks 107（期刊，2018，预印本 2017） | 在强化学习中系统研究 SiLU 激活。它将输入乘以自身的 sigmoid 值，让负输入也能传递部分信号。 |
+| [Adaptive Parametric Activation](https://www.ecva.net/papers/eccv_2024/papers_ECCV/papers/07153.pdf) | Konstantinos Panagiotis Alexandridis 等 | ECCV 2024（会议） | 在视觉分类中研究可调形状的激活函数，让网络学习对正负输入的敏感程度和不对称性。 |
+| [Transformers without Normalization](https://openaccess.thecvf.com/content/CVPR2025/papers/Zhu_Transformers_without_Normalization_CVPR_2025_paper.pdf) | Jiachen Zhu 等 | CVPR 2025（会议） | 在 Transformer 中用动态双曲正切、逐通道缩放和平移替换归一化操作。 |
+| [DoRA: Weight-Decomposed Low-Rank Adaptation](https://proceedings.mlr.press/v235/liu24bn.html) | Shih-Yang Liu 等 | ICML 2024（会议，PMLR 235） | 为高效微调预训练模型，将权重分成幅度与方向，单独学习幅度并对方向作低秩更新。 |
+| [VeRA: Vector-based Random Matrix Adaptation](https://proceedings.iclr.cc/paper_files/paper/2024/file/1b53ad08de383a049e9668a9d0b6a053-Paper-Conference.pdf) | Dawid J. Kopiczko 等 | ICLR 2024（会议） | 在语言和视觉模型微调时共享固定的随机低秩矩阵，只为各层学习缩放向量，降低额外参数开销。 |
+| [scDFM: Distributional Flow Matching Model for Robust Single-Cell Perturbation Prediction](https://proceedings.iclr.cc/paper_files/paper/2026/hash/75f029a1289a47aa99c86588239f0c12-Abstract-Conference.html) | Chenglei Yu 等 | ICLR 2026（会议） | 由对照细胞和扰动信息生成扰动后的表达分布，用最大均值差异（MMD）约束预测细胞群和实测细胞群。 |
+| [ConR: Contrastive Regularizer for Deep Imbalanced Regression](https://proceedings.iclr.cc/paper_files/paper/2024/file/704357127afabbd5a6eb979a57810767-Paper-Conference.pdf) | Mahsa Keramati 等 | ICLR 2024（会议） | 处理不平衡回归。对真实标签相差较大、模型预测却很接近的样本，施加区分其表示的训练约束。 |
+| [Grokking at the Edge of Numerical Stability](https://proceedings.iclr.cc/paper_files/paper/2025/file/c9e6ac15e689e06139d7b39e1667b165-Paper-Conference.pdf#page=8) | Lucas Prieto 等 | ICLR 2025（会议） | 研究长时间训练后的泛化现象。用正交梯度去掉顺着当前权重方向的更新，限制仅靠放大权重带来的变化。 |
+| [Conditional Monge Gap enables generalizable single-cell perturbation modelling](https://www.nature.com/articles/s42256-026-01242-8) | Alice Driessen 等 | Nature Machine Intelligence 8（期刊，2026） | 从未配对的对照和处理细胞中学习条件传输映射，结合 Sinkhorn 散度和 Monge Gap 约束预测细胞群的变化。 |

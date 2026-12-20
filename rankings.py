@@ -1,6 +1,8 @@
 """Build both rankings and per-configuration pages from the paired records."""
 import csv
 import gzip
+import re
+import method_guide as guide
 from pathlib import Path
 from collections import defaultdict
 from statistics import fmean, stdev
@@ -37,6 +39,7 @@ def generate(render=False):
         cols=[x.strip().replace('**','') for x in row.strip('|').split('|')]
         if len(cols)==12 and cols[0].isdigit():
             _,a,names_a,site=cols[:4]
+            a=re.sub(r'^\[([^\]]+)\]\(.*\)$',r'\1',a)
             names[a]=names_a
             pos[a]=site
     assert len(names)==29
@@ -64,7 +67,8 @@ def generate(render=False):
     def order(g):return sorted(names,key=lambda a:-avg(a,g)[0])
     def label(a):
         if a=='Base':return 'LatentAdditive'
-        if a in parent:return names[a].replace('同批次','')
+        if a=='BaseBB':return '原版＋BB 同批次约束'
+        if a in parent:return names[a].replace('同批次约束','BB')
         return a+' · '+names[a]
     def nums(v):return ' | '.join(f'{x:.6f}'for x in v)
     def change(a,g):return f'{diff(a,g)[0]:+.6f}' if a!='Base'else '参照'
@@ -93,8 +97,8 @@ def generate(render=False):
             rise=f'{rises(a,g)}/{len(g)}'if a!='Base' else '—'
             table.append(f'| {marker} [{title}](methods/{a}.md) | {pos[a]} | {scores} | {change(a,g)} | {rise} | {note(a,g)} |')
         return table
-    nav='[小样本 9 方向](README.md#ranking) · [全部 12 方向](all.md) · [方法出处](sources.md) · [同起点对照](byloss/README.md) · [逐靶曲线](byloss/plots/README.md) · [复算](byloss/protocol.md#verify)'
-    legend='🟩 独立改动　🟨 普通微调　🟦 加约束微调　⬜ 原版。按 **Cosine logFC** 降序，粗体为各列最优。Δ 和上涨方向均按同范围、同种子下的余弦与原版比较。点击方法名查看逐靶结果与训练曲线。'
+    nav='[小样本 9 方向](README.md#ranking) · [全部 12 方向](all.md) · [方法与论文](sources.md) · [BB 约束](methods/BB.md) · [同起点对照](byloss/README.md) · [逐靶曲线](byloss/plots/README.md) · [复算](byloss/protocol.md#verify)'
+    legend='🟩 独立改动　🟨 普通微调　🟦 加约束微调　⬜ 原版。按 **Cosine logFC** 降序，粗体为各列最优。Δ 和上涨方向均按同范围、同种子下的余弦与原版比较。点击方法名查看论文出处、接入步骤、选轮依据、逐靶结果与损失曲线。'
     flow='**① 对照与扰动输入 → ② 两个 MLP 提取特征 → ③ 逐维相加 → ④ 原 MLP 解码 → ⑤ 扰动后基因表达**。⑥ 表示训练损失或参数更新。'
     def intro(g):
         is_small=g==small
@@ -131,6 +135,8 @@ def generate(render=False):
         for i,a in enumerate(order(g),1):
             lines.append(','.join(map(str,[name,i,a,len(g),6,*avg(a,g),*diff(a,g),rises(a,g),sum(x>0 for x in seeds(a,g))])))
     page('ranking.csv',lines)
+    page('sources.md',guide.source_index(names,anchors,parent,pairs,pos,r))
+    page('methods/BB.md',guide.bb_document(r,small,full,avg,diff,rises,seeds))
     logs=defaultdict(list)
     for row in read(B/'data/curves.csv'):
         logs[row['arm'],row['unit'],int(row['seed'])].append(row)
@@ -145,17 +151,13 @@ def generate(render=False):
         fcsv='../byloss/data/runs.csv' if ft else '../byloss/earlier/runs.csv'
         extra={int(t['parameters'])-627984 if ft else int(t['extra'])for (c,_,_),t in r.items()if c==a}
         assert len(extra)==1
-        out=[f'# {a} · {names[a]}','',
-             f'[首页](../README.md#ranking) · [全部方向](../all.md) · [改动依据](../sources.md#{anchors[a]}) · [逐次分数]({fcsv}) · [曲线日志]({url})','',
-             f"**改动位置**　{pos[a]}。相对 LatentAdditive 的 627,984 个主干参数，新增 {extra.pop():,} 个可训练参数。"]
-        if ft:
-            p=parent[a]
-            out+=['',f'从 [{p}]({p}.md) 的已训练权重继续更新 40 步。'+('额外加入同批次训练约束。' if a.endswith('BB') else '仅按普通目标微调。')+f'[同起点的分步对照](../byloss/methods/{p}.md)']
-        out+=['','| 统计范围 | Cosine logFC ↑ | MMD PCA ↓ | RMSE ↓ | 余弦较原版 | 上涨种子 | 种子差值标准差 |','|---|---:|---:|---:|---:|---:|---:|']
+        out=guide.intro(a,names,pos[a],extra.pop(),parent,pairs,anchors,fcsv,url,r,logs,full,small,diff,rises,seeds)
+        out+=['','| GSE90063 零测 | Cosine logFC ↑ | MMD PCA ↓ | RMSE ↓ | 余弦较原版 | 上涨种子 | 种子差值标准差 |','|---|---:|---:|---:|---:|---:|---:|']
         for g,n in [(small,'小样本 9 方向'),(full,'全部 12 方向')]:
             ds=seeds(a,g)
             tail=f'{sum(x>0 for x in ds)}/6 | {stdev(ds):.6f}' if a!='Base'else '— | —'
             out.append(f'| {n} | {nums(avg(a,g))} | {change(a,g)} | {tail} |')
+        out+=guide.comparison(a,parent,pairs,small,full,diff,rises,seeds)
         out+=['','## 逐靶结果','',
               '每个还原方向取六个种子的均值。三靶训练数只计三个靶点同时出现的细胞。差值以对应方向未微调的原版为参照。','',
               '| 组 | 三靶组合 | 目标 | 三靶训练数 | 单靶测试数 | Cosine logFC ↑ | MMD PCA ↓ | RMSE ↓ | 余弦较原版 |','|---:|---|---|---:|---:|---:|---:|---:|---:|']

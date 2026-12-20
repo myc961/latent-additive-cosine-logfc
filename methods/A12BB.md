@@ -1,15 +1,55 @@
-# A12BB · A1-2＋同批次约束
+# A12BB · A1-2＋BB 同批次效应约束
 
-[首页](../README.md#ranking) · [全部方向](../all.md) · [改动依据](../sources.md#tuning) · [逐次分数](../byloss/data/runs.csv) · [曲线日志](../byloss/data/curves.csv)
+固定 A1-2 的编码器改法，同批次约束还能再提高多少？同批次的两个可见单靶分别减去对照，取两份效应的平均值作为参考。对隐藏单靶的预测效应与这个参考之间的平方偏差加罚。
 
-**改动位置**　②＋⑥。相对 LatentAdditive 的 627,984 个主干参数，新增 2,144 个可训练参数。
+[首页](../README.md#ranking) · [全部方向](../all.md) · [改动依据](../sources.md#tuning) · [逐次分数](../byloss/data/runs.csv) · [曲线日志](../byloss/data/curves.csv) · [编码实现](../byloss/encoders.md) · [微调代码](../byloss/update.py)
 
-从 [A1-2](A1-2.md) 的已训练权重继续更新 40 步。额外加入同批次训练约束。[同起点的分步对照](../byloss/methods/A1-2.md)
+## 原论文与本项目的改动
 
-| 统计范围 | Cosine logFC ↑ | MMD PCA ↓ | RMSE ↓ | 余弦较原版 | 上涨种子 | 种子差值标准差 |
+| 依据 | 论文或实现 | 作者 | 期刊或会议及年份 |
+|---|---|---|---|
+| 预测主干 | [PerturBench: Benchmarking Machine Learning Models for Cellular Perturbation Analysis](https://proceedings.neurips.cc/paper_files/paper/2025/hash/8aee537279a66ced96319dfca3c00002-Abstract-Datasets_and_Benchmarks_Track.html) | Yan Wu 等 | NeurIPS 2025 · Datasets and Benchmarks Track（会议） |
+| 本项目对 A1 的固定衰减对照 | [InDyVAE: An interaction and dependency-aware variational autoencoder for single-cell perturbation response generation](https://doi.org/10.1016/j.compbiolchem.2026.109514) | Qi Yu 等 | Computational Biology and Chemistry（期刊，2026 年 10 月在线，编入 2027 年第 126 卷） |
+| 约束来源 | [ByBatch 损失实现](https://github.com/myc961/latent-additive-neural-ablations/blob/aec7eb9e8fba5c9c300d7dce31fcf8216616469d/inside/code/legacy.py) | 本项目 | 项目训练设计，无独立发表记录 |
+
+**借鉴的论文做什么**　用变分自编码器生成单细胞扰动响应，建模组合成员的相互作用以及细胞状态对响应的影响。
+
+**起点**　使用 [A1-2](A1-2.md) 在该方向和种子下选出的权重。在本折取三个双靶和一个三靶的训练细胞数。用每组数量除以它与四组数量中位数之和，再按组内细胞数加权平均，得到一个固定系数。A1 的搭档项乘这个系数，自身向量不变。同一折内所有组合使用同一个系数。
+
+**本次加了什么**　BB 沿用本项目早期 [ByBatch 损失项](https://github.com/myc961/latent-additive-neural-ablations/blob/aec7eb9e8fba5c9c300d7dce31fcf8216616469d/inside/code/legacy.py)。只在训练时使用，新增可训练参数为 0，不含旧版的批次特征修正层。BB 是项目代号，没有独立发表的论文。 [BB 原理、公式和独立结果](BB.md)
+
+**接入位置**　②＋⑥。原版 627,984 个主干参数全部参与训练，相对原版新增 2,144 个可训练参数。微调继续更新已有参数，本阶段不增加参数。
+
+## GSE90063 怎么恢复单靶
+
+以第 1 组隐藏 **Stat3** 为例。三个标签按 Nfkb1、Stat1、Stat3 排列。对照细胞提供 2,000 个基因表达值和 7 位批次标记，另一路提供三位扰动标签。训练和验证都看不到单 Stat3。可见条件包括对照、单 Nfkb1、单 Stat1、三个双靶组合和三靶组合。
+
+**训练**　每个捕获批次用该批全部训练对照生成各条件的预测，按条件求均值。普通损失比较可见扰动的预测均值和实测均值，按训练细胞数加权。隐藏 Stat3 时，BB 另用同批 Nfkb1 和 Stat1 各自相对对照的训练效应均值作参照。此折约束权重为 0.892047，真实单 Stat3 不参与构造参照。
+
+**预测**　给同批训练对照配上单靶标签 `[0, 0, 1]`。预测单靶时沿用自己训练出的共享向量，搭档项为零。固定系数只在存在搭档时产生影响。BB 不进入预测计算。两路特征相加后由原解码器预测表达。逐批对预测和对照的基因均值各加 0.1，取两者比值的以 2 为底的对数，得到预测 logFC。用 355 个隐藏的单 Stat3 测试细胞计算实测值，只用于最终[评分](../byloss/protocol.md)。
+
+**为什么选这个检查点**　按批次算均值，使用梯度更新 40 步。第 0 步保留起点。选择可见条件验证 MSE 最小的一步，若并列取最早一步。第 1 组 Stat3、种子 42 的记录中，共评估 0 至 40 步，入选第 **34 步**，验证 MSE 为 **0.083713**。这一次的测试 Cosine logFC 为 **0.665474**。测试分数不用于选择检查点。
+
+## 两个统计范围的结果
+
+以下均为 GSE90063 零测。第 2–4 组三靶训练细胞分别有 35、30、29 个，合计 9 个方向。全部 12 个方向另含第 1 组。每一方向先在 7 个批次评分，再等权汇总 6 个种子。余弦差相对同范围的未微调原版。
+
+
+| GSE90063 零测 | Cosine logFC ↑ | MMD PCA ↓ | RMSE ↓ | 余弦较原版 | 上涨种子 | 种子差值标准差 |
 |---|---:|---:|---:|---:|---:|---:|
 | 小样本 9 方向 | 0.729930 | 5.694562 | 0.094228 | +0.012176 | 6/6 | 0.004283 |
 | 全部 12 方向 | 0.729198 | 5.694959 | 0.094320 | +0.015697 | 6/6 | 0.003695 |
+
+### 与 [A12FT](A12FT.md) 的配对比较
+
+下表为 A12BB 减 A12FT，以未取整分数计算。同一份起始权重、相同的 40 步预算和选步规则，唯一新增的训练项是 BB。
+
+| 评分范围 | Δ Cosine logFC ↑ | Δ MMD PCA ↓ | Δ RMSE ↓ | 余弦上升方向 | 余弦上升种子 |
+|---|---:|---:|---:|---:|---:|
+| 小样本 9 方向 | +0.005743 | -0.025991 | -0.001324 | 8/9 | 6/6 |
+| 全部 12 方向 | +0.010441 | -0.041096 | -0.002617 | 11/12 | 6/6 |
+
+[同一起点的完整比较](../byloss/methods/A1-2.md) · [BB 约束的单独说明](BB.md)
 
 ## 逐靶结果
 

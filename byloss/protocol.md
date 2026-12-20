@@ -16,6 +16,8 @@ A1 的出发点是 [InDyVAE](https://pubmed.ncbi.nlm.nih.gov/42976571/) 对个�
 
 ## ⑥ 同批次约束
 
+[BB 单独介绍与配对结果](../methods/BB.md) · [原版只加 BB](../methods/BaseBB.md) · [全部方法与论文](../sources.md)
+
 假设隐藏单靶 A。先在每个捕获批次 b，用可见单靶 B、C 及同批对照的训练均值，构造 2,000 维参照向量。
 
 ```math

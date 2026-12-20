@@ -48,7 +48,7 @@ BB=[v[1]for v in PAIR.values()]
 M={m:a for a,pair in PAIR.items()for m in (a,*pair)}
 titles={a:'原版 LatentAdditive' if a=='Base'else a+' 起点' for a in A}
 for a,(x,y) in PAIR.items():
-    titles[x]=A[a]+' 普通微调';titles[y]=A[a]+'＋约束'
+    titles[x]=A[a]+' 普通微调';titles[y]=A[a]+'＋BB 约束'
 r=data(rows('runs'));z=data(rows('starts'));R={**r,**z}
 scores={k:fields(v,MET)for k,v in R.items()}
 def val(a,g=U,ss=S):return avg(scores[a,u,s]for u in g for s in ss)
@@ -128,10 +128,10 @@ def ranking(g):
     t=['|方法或对照|Cosine logFC ↑|MMD PCA ↓|RMSE ↓|余弦较原版|','|---|---:|---:|---:|---:|']
     for a in rank(g):
         inc=f"{diff(a,'Base',g)[0]:+.6f}" if a!='Base'else '参照'
-        t.append(f'|[{titles[a]}](methods/{M[a]}.md)|{nums(val(a,g))}|{inc}|')
+        t.append(f'|[{titles[a]}](../methods/{a}.md)|{nums(val(a,g))}|{inc}|')
     return t
 def index():
-    t=['# 同批次约束能提高单靶零测恢复精度吗？','','[仓库首页](../README.md#byloss) · [实验设计](protocol.md) · [每个靶点的图表](plots/README.md) · [旧组合复算](history.md) · [前 29 个配置](earlier/README.md) · [Excel](scores.xlsx) · [训练与验证曲线 PDF](curves.pdf)','',
+    t=['# 同批次约束能提高单靶零测恢复精度吗？','','[仓库首页](../README.md#byloss) · [BB 独立说明](../methods/BB.md) · [实验设计](protocol.md) · [每个靶点的图表](plots/README.md) · [旧组合复算](history.md) · [前 29 个配置](earlier/README.md) · [Excel](scores.xlsx) · [训练与验证曲线 PDF](curves.pdf)','',
     '以训练阶段的同批次效应为参照。复用 216 个起始模型，各自做普通微调和加约束微调。432 条记录中复用 72 条，新增 360 次。每个目标的单靶实测细胞均未用于训练或选步。','']
     for name,title in [('small','小样本 · 9 个方向'),('all','全部 · 12 个方向'),('large','第 1 组 · 3 个方向')]:
         g=G[name]
@@ -155,7 +155,7 @@ def methods():
             g=G[key0]
             t+=['## '+label,'','|阶段|Cosine logFC ↑|MMD PCA ↓|RMSE ↓|','|---|---:|---:|---:|']
             for m in [a,x,y]:
-                t.append('|'+titles[m]+'|'+nums(val(m,g))+'|')
+                t.append(f'|[{titles[m]}](../../methods/{m}.md)|'+nums(val(m,g))+'|')
             t+=['|约束减普通微调|'+nums(diff(y,x,g),True)+'|','']
             ds=perseed(y,x,g)
             t+=[f'六个种子中有 {joint(ds)}/6 个种子的三项平均分同时改善。余弦差的跨种子样本标准差为 {stdev(q[0]for q in ds):.6f}。','']
@@ -170,6 +170,7 @@ def methods():
             p=[int(v['selected']) for k,v in r.items() if k[0]==m]
             t.append(f'|{titles[m]}|{p.count(0)}|{p.count(40)}|{len(p)}|')
         t+=['','[逐次得分](../data/runs.csv) · [全部日志](../data/curves.csv) · [配对记录](../data/receipts.csv)']
+        t[2:2]=[f'[原论文及独立实验](../../methods/{a}.md) · [普通微调说明](../../methods/{x}.md) · [加入 BB 的接法](../../methods/{y}.md) · [BB 单独介绍](../../methods/BB.md)','']
         md('methods/'+a+'.md',t)
 def plots():
     t=['# 逐方向的预测结果与微调曲线','','[回到三指标总表](../README.md) · [37 页逐次曲线](../curves.pdf) · [逐步记录](../data/curves.csv) · [当前划分](../data/folds.csv)','',
@@ -184,7 +185,7 @@ def plots():
            '|配置|Cosine logFC ↑|MMD PCA ↓|RMSE ↓|余弦较微调前原版|','|---|---:|---:|---:|---:|']
         for m in rank(g):
             dx=f"{diff(m,'Base',g)[0]:+.6f}" if m!='Base'else '参照'
-            v.append(f'|[{titles[m]}](../methods/{M[m]}.md)|{nums(val(m,g))}|{dx}|')
+            v.append(f'|[{titles[m]}](../../methods/{m}.md)|{nums(val(m,g))}|{dx}|')
         v+=['','## 训练与验证','','每个种子分别按可见条件的最低验证 MSE 选步。图中按步平均得到的轨迹仅用于观察训练变化，表中测试成绩按独立选步后汇总。','',
             f'![{name} 训练误差、优化目标与验证误差]({name}.png)','','## 各种子选中的步数','','|配置|'+'|'.join(map(str,S))+'|','|---|'+'---:|'*len(S)]
         for m in [k for pair in PAIR.values()for k in pair]:
@@ -207,6 +208,9 @@ def history():
 def earlier():
     with (P/'earlier/runs.csv').open(encoding='utf-8-sig',newline='')as f:q=data(list(csv.DictReader(f)))
     assert len(q)==2088
+    listing=(P/'earlier/README.md').read_text(encoding='utf8')
+    for a in {k[0] for k in q}:
+        assert f'[{a}](../../methods/{a}.md)' in listing,a
     for k in z:vector(fields(q[k],MET),scores[k])
     prior={a for a,_,_ in q}
     assert len(prior)==29 and set(q)==set(product(prior,U,S))
