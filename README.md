@@ -15,9 +15,9 @@
 
 本轮单独测试了 **10 个新改法**，其中 [**RatDec**](methods/RatDec.md) 的余弦最高，为 **0.722137**（较原版 +0.004384）。其 MMD PCA 略升。[OutDetect](methods/OutDetect.md) 的三项指标均改善，余弦提高 0.003523。另补录 5 项历史实验。[查看新增结果与对照](stage345/README.md) · [训练与验证曲线 PDF](stage345/curves.pdf)
 
-🟪 本轮新训练　🔹 历史补录　🟩 已有独立改动　🟨 普通微调　🟦 加约束微调　⬜ 原版。按 **Cosine logFC** 降序，粗体为各列最优。Δ 和上涨方向均按同范围、同种子下的余弦与原版比较。点击方法名查看论文出处、接入步骤、选轮依据、逐靶结果与损失曲线。
+🟪 本轮新训练　🔹 历史补录　🟩 已有独立改动　🟨 普通微调　🟦 加约束微调　⬜ 原版。按 **Cosine logFC** 降序，粗体为各列最优。Δ 和上涨方向均按同范围、同种子下的余弦与原版比较。点击列名查看[定义、公式与例子](columns.md)，点击方法名查看论文出处、接入步骤、选轮依据、逐靶结果与损失曲线。
 
-| 方法或对照 | 改动位置 | Cosine logFC ↑ | MMD PCA ↓ | RMSE ↓ | 较原版 Δ | 上涨方向 | 取舍与依据 |
+| 方法或对照 | [改动位置](columns.md#position) | [Cosine logFC ↑](columns.md#cosine-logfc) | [MMD PCA ↓](columns.md#mmd-pca) | [RMSE ↓](columns.md#rmse) | [较原版 Δ](columns.md#delta) | [上涨方向](columns.md#directions-up) | [取舍与依据](columns.md#interpretation) |
 |---|---|---:|---:|---:|---:|---:|---|
 | 🟦 [A1＋BB](methods/A1BB.md) | ②＋⑥ | **0.730252** | **5.693916** | **0.094158** | +0.012498 | 8/9 | **约束** · 较普通微调 +0.005839 |
 | 🟦 [A1-2＋BB](methods/A12BB.md) | ②＋⑥ | 0.729930 | 5.694562 | 0.094228 | +0.012176 | 8/9 | **约束** · 较普通微调 +0.005743 |

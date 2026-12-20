@@ -88,7 +88,8 @@ def generate(render=False):
             return f'三项均改善 · {both}/{len(g)} 方向一致'
         return '、'.join(k for k,v in zip(('余弦','MMD','RMSE'),(dc,-dm,-de)) if v>0)+'改善' if max(dc,-dm,-de)>0 else '三项均未改善'
     def ranking(g):
-        table=['| 方法或对照 | 改动位置 | Cosine logFC ↑ | MMD PCA ↓ | RMSE ↓ | 较原版 Δ | 上涨方向 | 取舍与依据 |',
+        headings=' | '.join(f'[{label}](columns.md#{anchor})' for label,anchor in guide.SCORE_COLUMNS)
+        table=['| 方法或对照 | '+headings+' |',
                '|---|---|---:|---:|---:|---:|---:|---|']
         best=[fn(avg(a,g)[i] for a in names)for i,fn in enumerate([max,min,min])]
         for a in order(g):
@@ -101,7 +102,7 @@ def generate(render=False):
             table.append(f'| {marker} [{title}](methods/{a}.md) | {pos[a]} | {scores} | {change(a,g)} | {rise} | {note(a,g)} |')
         return table
     nav='[小样本 9 方向](README.md#ranking) · [全部 12 方向](all.md) · [③④⑤ 新实验与曲线](stage345/README.md) · [方法与论文](sources.md) · [BB 具体怎么改](methods/BB.md#bb-how) · [同起点对照](byloss/README.md) · [逐靶曲线](byloss/plots/README.md) · [复算](byloss/protocol.md#verify)'
-    legend='🟪 本轮新训练　🔹 历史补录　🟩 已有独立改动　🟨 普通微调　🟦 加约束微调　⬜ 原版。按 **Cosine logFC** 降序，粗体为各列最优。Δ 和上涨方向均按同范围、同种子下的余弦与原版比较。点击方法名查看论文出处、接入步骤、选轮依据、逐靶结果与损失曲线。'
+    legend='🟪 本轮新训练　🔹 历史补录　🟩 已有独立改动　🟨 普通微调　🟦 加约束微调　⬜ 原版。按 **Cosine logFC** 降序，粗体为各列最优。Δ 和上涨方向均按同范围、同种子下的余弦与原版比较。点击列名查看[定义、公式与例子](columns.md)，点击方法名查看论文出处、接入步骤、选轮依据、逐靶结果与损失曲线。'
     flow='**① 对照与扰动输入 → ② 两个 MLP 提取特征 → ③ 逐维相加 → ④ 原 MLP 解码 → ⑤ 扰动后基因表达**。⑥ 表示训练损失或参数更新。'
     def intro(g):
         is_small=g==small
@@ -147,6 +148,7 @@ def generate(render=False):
         for i,a in enumerate(order(g),1):
             lines.append(','.join(map(str,[name,i,a,len(g),6,*avg(a,g),*diff(a,g),rises(a,g),sum(x>0 for x in seeds(a,g))])))
     page('ranking.csv',lines)
+    page('columns.md',guide.column_guide(small,full,avg,diff,rises))
     page('sources.md',guide.source_index(names,anchors,parent,pairs,pos,r))
     page('stage345/README.md',ext.report(avg,diff,small,full,seeds,rises,r))
     tuning_trace=read(B/'data/curves.csv')
