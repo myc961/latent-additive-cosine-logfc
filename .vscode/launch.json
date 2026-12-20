@@ -1,0 +1,19 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "核验三指标与损失曲线",
+      "type": "debugpy",
+      "request": "launch",
+      "program": "${workspaceFolder}/byloss/verify.py",
+      "cwd": "${workspaceFolder}",
+      "env": {
+        "PYTHONUTF8": "1",
+        "PYTHONDONTWRITEBYTECODE": "1",
+        "MPLCONFIGDIR": "${workspaceFolder}/.cache/mpl"
+      },
+      "console": "integratedTerminal",
+      "justMyCode": true
+    }
+  ]
+}

@@ -1,0 +1,27 @@
+{
+  "weights": 432,
+  "rows": 163728,
+  "max_abs_cell": 0.0,
+  "max_abs_val": 0.0,
+  "max_abs_penalty": 1.3010426069826053e-18,
+  "max_abs_old_effect": 7.278040827785048e-07,
+  "max_abs_group_vs_column": 7.278040827785048e-07,
+  "batch_score_check": 4.879914762057069e-06,
+  "old_gap": 6.36933041864296e-08,
+  "exports": {
+    "by_batch.csv": "c4351b025e8eb5ea84e58652731ccb4aa3e7513bf361c0e479f4507dfbfe9b57",
+    "curves.csv": "b3154f80c7cffabcadf9ecf82be5cc34880b72c4858212b7128261d616c140b9",
+    "runs.csv": "f6e94c8016c72bf6cf6be48b1be0c5c5ffd0ebf4e64383d6546e8aca36b13c55",
+    "starts.csv": "79095a022da300a54ed4cab60fac9046bea8fa50724e2fad345df7408539aeb3"
+  },
+  "local_source_hashes": {
+    "byloss_fit.py": "a03074153dc2f19f5d2af24af8e4af61f9ad14b87bfbebc88825a54e5103dc74",
+    "byloss_replay.py": "c9533030f561e8ec75e338ac5047e636babd3010adeca37543a9bf874ffef17f",
+    "byloss_score.py": "47861cef299afc08277feb441917b2e0cbb259b48dc768685eba868d3dda60cb",
+    "byloss_summary.py": "26b0caaaea86dc787de6134b7fc922eff1356cceeb19b4b9cc52355a64ea731e",
+    "byloss_map.py": "186b411c9fa8201c652c8aa9ed6c188249865b2df400770804cbb8f608d60eb3",
+    "byloss_book.py": "46f280e9ab7fbab74bda25503351e23c9a29eb3495f6339e42ae7272d5c4cf32",
+    "byloss_plot.py": "14015091479424b515e4f9bb2699fb4beffd3761721b48a077daddba27ef71c1",
+    "byhistory_mmd.py": "6cb99b59ed5b88fa228783cdf9ff7c6473d43382b1ff72afe36a7c5a40567239"
+  }
+}

@@ -1,0 +1,60 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "核验三指标与损失曲线",
+      "type": "process",
+      "command": "${command:python.interpreterPath}",
+      "args": [
+        "-B",
+        "${workspaceFolder}/byloss/verify.py"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}",
+        "env": {
+          "PYTHONUTF8": "1",
+          "PYTHONDONTWRITEBYTECODE": "1",
+          "MPLCONFIGDIR": "${workspaceFolder}/.cache/mpl"
+        }
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "根据现有分数重建表格",
+      "type": "process",
+      "command": "${command:python.interpreterPath}",
+      "args": [
+        "-B",
+        "${workspaceFolder}/byloss/verify.py",
+        "--render"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}",
+        "env": {
+          "PYTHONUTF8": "1",
+          "PYTHONDONTWRITEBYTECODE": "1",
+          "MPLCONFIGDIR": "${workspaceFolder}/.cache/mpl"
+        }
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "重绘训练与验证曲线",
+      "type": "process",
+      "command": "${command:python.interpreterPath}",
+      "args": [
+        "-B",
+        "${workspaceFolder}/plot_curves.py"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}",
+        "env": {
+          "PYTHONUTF8": "1",
+          "PYTHONDONTWRITEBYTECODE": "1",
+          "MPLCONFIGDIR": "${workspaceFolder}/.cache/mpl"
+        }
+      },
+      "problemMatcher": []
+    }
+  ]
+}

@@ -1,0 +1,10 @@
+{
+  "folders": [
+    {
+      "path": "."
+    }
+  ],
+  "settings": {
+    "window.title": "GSE90063 零测 · Cosine logFC  |  ${activeEditorShort}${separator}${appName}"
+  }
+}
