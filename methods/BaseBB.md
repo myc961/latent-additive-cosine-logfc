@@ -2,7 +2,7 @@
 
 只给原版增加一项同批次约束，能否提高没有单靶答案时的恢复精度？同批次的两个可见单靶分别减去对照，取两份效应的平均值作为参考。对隐藏单靶的预测效应与这个参考之间的平方偏差加罚。
 
-[首页](../README.md#ranking) · [全部方向](../all.md) · [改动依据](../sources.md#tuning) · [逐次分数](../byloss/data/runs.csv) · [曲线日志](../byloss/data/curves.csv) · [微调代码](../byloss/update.py)
+[首页](../README.md#ranking) · [全部方向](../all.md) · [改动依据](../sources.md#tuning) · [逐次分数](../byloss/data/runs.csv) · [曲线日志](../byloss/data/curves.csv) · [微调代码](../byloss/update.py) · [BB 具体怎么改](BB.md#bb-how)
 
 ## 原论文与本项目的改动
 

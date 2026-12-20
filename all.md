@@ -1,6 +1,6 @@
 # LatentAdditive · GSE90063 单靶零测
 
-[小样本 9 方向](README.md#ranking) · [全部 12 方向](all.md) · [③④⑤ 新实验与曲线](stage345/README.md) · [方法与论文](sources.md) · [BB 约束](methods/BB.md) · [同起点对照](byloss/README.md) · [逐靶曲线](byloss/plots/README.md) · [复算](byloss/protocol.md#verify)
+[小样本 9 方向](README.md#ranking) · [全部 12 方向](all.md) · [③④⑤ 新实验与曲线](stage345/README.md) · [方法与论文](sources.md) · [BB 具体怎么改](methods/BB.md#bb-how) · [同起点对照](byloss/README.md) · [逐靶曲线](byloss/plots/README.md) · [复算](byloss/protocol.md#verify)
 
 <a id="byloss"></a>
 <a id="ranking"></a>

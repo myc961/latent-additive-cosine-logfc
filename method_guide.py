@@ -188,6 +188,7 @@ def intro(a,names,site,extra,parent,pairs,anchors,fcsv,url,r,logs,full,small,dif
         t[4]+=' · [编码实现](../byloss/encoders.md)'
     if ft:
         t[4]+=' · [微调代码](../byloss/update.py)'
+        if bb:t[4]+=' · [BB 具体怎么改](BB.md#bb-how)'
         training='每个捕获批次用该批全部训练对照生成各条件的预测，按条件求均值。普通损失比较可见扰动的预测均值和实测均值，按训练细胞数加权。'
         if bb:
             training+=f"隐藏 Stat3 时，BB 另用同批 Nfkb1 和 Stat1 各自相对对照的训练效应均值作参照。此折约束权重为 {float(rec['eta']):.6f}，真实单 Stat3 不参与构造参照。"
@@ -222,27 +223,69 @@ def comparison(a,parent,pairs,small,full,diff,rises,seeds):
         out+=['',f'[同一起点的完整比较](../byloss/methods/{parent[a]}.md) · [BB 约束的单独说明](BB.md)']
     return out
 
-def bb_document(r,small,full,avg,diff,rises,seeds):
+def bb_document(r,small,full,avg,diff,rises,seeds,trace):
     u='zero__panel1__GSE90063_Stat3'
     sel=r['BaseBB',u,42]
+    paired={a:sorted((x for x in trace if x['unit']==u and x['arm']==a and int(x['seed'])==42),
+                      key=lambda row:int(row['step'])) for a in ('BaseFT','BaseBB')}
+    for a,records in paired.items():
+        assert [int(x['step']) for x in records]==list(range(41))
+        assert min(range(41),key=lambda j:float(records[j]['val']))==int(r[a,u,42]['selected'])
+        assert all(abs(float(x['train'])+float(x['penalty'])-float(x['objective']))<1e-8 for x in records)
+        assert all((float(x['penalty'])==0)==(a=='BaseFT') for x in records)
+    assert all(paired['BaseFT'][0][k]==paired['BaseBB'][0][k] for k in ('train','val'))
+    assert (int(r['BaseFT',u,42]['selected']),int(sel['selected']))==(0,6)
+    assert float(paired['BaseBB'][40]['objective'])<float(paired['BaseBB'][6]['objective'])
+    assert float(paired['BaseBB'][40]['val'])>float(paired['BaseBB'][6]['val'])
     for unit in full:
         weights={float(v['eta']) for (a,d,_),v in r.items() if a.endswith('BB') and d==unit}
         assert len(weights)==1 and 0<=next(iter(weights))<=1
     doc=['# BB · 同批次效应约束','',
-         '[首页](../README.md#ranking) · [方法与文献](../sources.md#training) · [普通微调](BaseFT.md) · [原版只加 BB](BaseBB.md) · [分方向对照](../byloss/methods/Base.md)','',
+         '[首页](../README.md#ranking) · [三、BB 具体怎么修改 LatentAdditive？](#bb-how) · [方法与文献](../sources.md#training) · [普通微调](BaseFT.md) · [原版只加 BB](BaseBB.md) · [分方向对照](../byloss/methods/Base.md)','',
          '**BB 约束隐藏单靶的预测效应，让它更接近同批可见单靶的平均效应。** 以恢复 Stat3 为例，训练看不到单 Stat3 的实测答案，但可以看到同批 Nfkb1、Stat1 和对照。先对每个基因分别求两个可见单靶相对对照的变化，再把两种变化取平均。预测的 Stat3 效应离这个参考值越远，附加损失越大。','',
          '**位置与来源**　⑥ 训练损失。'+BB_NOTE+' 网络主干来自 '+cite('PerturBench')+'。','',
-         '## BB 和微调各指什么','',
+         '## 一、BB 和微调各指什么','',
          '微调是从已有权重继续训练。BB 是这段训练中可以选择加入的一项约束。原有 [ByBatch 组合](../byloss/history.md) 还包含一个 1,024 参数的特征修正层，本次只检验其中的约束。这里的两次训练从相同的原版权重出发，均更新原有的 627,984 个参数，训练 40 步，在第 0 至 40 步中选步。两边都不接入 A1 或 A1-2。预测时由原解码器生成表达。','',
          '| 范围 | 配置 | Cosine logFC ↑ | MMD PCA ↓ | RMSE ↓ |','|---|---|---:|---:|---:|']
     for scope,g in [('小样本 9 方向',small),('全部 12 方向',full)]:
         for a,name in [('Base','未微调原版'),('BaseFT','普通微调'),('BaseBB','原版只加 BB')]:
             doc.append(f'| {scope} | [{name}]({a}.md) | '+' | '.join(f'{v:.6f}'for v in avg(a,g))+' |')
-    doc+=['','## 只加 BB，三项分数改变多少','',
+    doc+=['','## 二、只加 BB，三项分数改变多少','',
           '比较 BaseBB 减 BaseFT，扣除继续训练的影响。两者按非目标验证 MSE 独立选择最早达到最小值的步骤。','',
           *compare_table('BaseBB','BaseFT',small,full,diff,rises,seeds),'',
           '两个范围有重叠。第 2 组 [Nfkb1](../byloss/plots/p2-Nfkb1.md) 的余弦在六个种子上都下降。若目标单靶有独特的反应，过度靠近共同趋势可能会损失这部分信息。该解释尚未得到独立验证。','',
-          '## 具体怎样计算','',
+          '<a id="bb-how"></a>','',
+          '## 三、BB 具体怎么修改 LatentAdditive？','',
+          '**BB 改第⑥步的微调损失，保留①到⑤的网络结构。** 普通微调和 BB 微调都在同一次前向计算中生成各条件的预测。普通微调只用可见条件计算训练误差。BB 还利用其中的隐藏单靶预测，惩罚它与同批参考效应之间的偏差。训练时只需指定目标标签，无需读取该单靶的实测表达。','',
+          '### 以第 1 组恢复 Stat3 为例','',
+          '标签顺序为 Nfkb1、Stat1、Stat3。这里用同一份已训练的原版作为起点，比较 [BaseFT](BaseFT.md) 和 [BaseBB](BaseBB.md)。','',
+          '| 环节 | LatentAdditive 怎样计算 | BB 在这里做什么 |','|---|---|---|',
+          '| ① 输入 | 第一路输入训练对照的 2,000 维表达和 7 位捕获批次标记。第二路输入扰动标签，单 Stat3 为 \x60[0, 0, 1]\x60。 | 沿用原输入，不加入单 Stat3 实测细胞。 |',
+          '| ② 编码与③相加 | 表达 MLP 与扰动 MLP 各输出 32 维特征，逐维相加。 | 保留两个编码器和原加法。 |',
+          '| ④ 解码与⑤输出 | 将相加的特征与批次标记一起送入原解码器，输出每个细胞的 2,000 维表达。 | 保留原输出，参考值不直接混入预测。 |',
+          '| ⑥ 微调 | 普通微调按可见条件的训练细胞数加权，计算各批次、各条件预测均值与实测均值的均方误差。 | 额外计算单 Stat3 预测效应和同批参考效应之间的均方误差，乘以权重 η 后加到普通损失。 |','',
+          '**参考从哪里来？** 每个捕获批次单独计算。先用单 Nfkb1 的训练均值减同批训练对照均值，再用单 Stat1 做同样的减法。对两个差值逐基因取平均，得到该批的参考。7 个批次各有一条 2,000 维参考向量。双靶和三靶条件仍参与普通拟合。','',
+          '**它怎样改变模型？** 对同批训练对照指定单 Stat3 标签，模型预测取均值后减去同批训练对照均值，得到预测效应。预测效应高于参考时，BB 这一项会推动它降低，低于参考时则推动它升高。普通损失也参与更新，所以参考值不会直接决定最后的预测。','',
+          '**更新哪些参数？** 两组都用 Adam 更新原有的 627,984 个参数，学习率 0.00003，梯度范数上限为 1，关闭 dropout。BB 新增 0 个可训练参数。总损失的梯度从原解码器经加法回传到两个编码器。训练后的影响保留在这些权重中，推断时只执行①到⑤。','',
+          '### 对应到代码','',
+          '| 代码位置 | 实际作用 |','|---|---|',
+          f'| [批次均值与拟合误差]({OLD}engine.py#L43-L73) | 同一轮前向计算覆盖全部标签。普通拟合只取 6 种可见扰动条件，按各批细胞数加权。对照用于生成预测和计算效应。 |',
+          f'| [训练统计量]({OLD}features.py#L37-L73) | \x60HB\x60 保存各批的参考效应，\x60eta\x60 控制附加项的强度。 |',
+          f'| [ByBatch 约束]({OLD}legacy.py#L35-L44) | 保留批次维度，比较隐藏单靶的预测效应与该批参考，再对 7 × 2,000 个平方差取平均并乘以 η。 |',
+          '| [微调与选步](../byloss/update.py#L12-L31) | \x60tr\x60 是普通损失，\x60p\x60 是加权后的惩罚。普通微调令 \x60p=0\x60。两组都对 \x60obj=tr+p\x60 反向传播，按可见条件的验证 MSE 选步。 |','',
+          '### 从真实日志看这项约束','',
+          '以下摘自第 1 组 Stat3、种子 42 的[逐步训练日志](../byloss/data/curves.csv)。第 0 步还没有更新参数。粗体标出各组从第 0 至 40 步中选中的检查点。各数值分别保留九位小数。','',
+          '| 配置 | 步数 | 普通损失 tr | BB 惩罚 p | 总损失 tr + p | 验证 MSE |','|---|---:|---:|---:|---:|---:|']
+    for j in (0,6,40):
+        for a in ('BaseFT','BaseBB'):
+            row=paired[a][j]
+            chosen=int(row['chosen'])==1
+            assert chosen==(j==int(r[a,u,42]['selected']))
+            step=f'**{j}（选中）**' if chosen else str(j)
+            doc.append(f'| {a} | {step} | '+' | '.join(f'{float(row[k]):.9f}' for k in ('train','penalty','objective','val'))+' |')
+    doc+=['','第 0 步两边的普通损失和验证误差完全相同，只有 BaseBB 多出惩罚。第 40 步的 BB 惩罚和总损失比第 6 步低，但验证误差已经回升，因此 BaseBB 取第 6 步，BaseFT 取第 0 步。两组都完成了 40 步更新。不同的训练目标不能靠总损失高低直接排名。','',
+          f"选步完成后，才用 355 个隐藏的单 Stat3 测试细胞评分。这一次的 Cosine logFC 从 **{float(r['BaseFT',u,42]['cos']):.6f}** 变为 **{float(sel['cos']):.6f}**。这是一个方向、一个种子的结果，不计入上方小样本 9 方向均值。[该方向的训练和验证曲线](../byloss/plots/p1-Stat3.md)",'',
+          '### 计算公式','',
           '令 A 为隐藏单靶，B、C 为两个可见单靶。b 表示捕获批次，g 表示基因，0 表示同批训练对照。μ 是实测训练表达均值。在每个批次内构造 2,000 个基因的参考效应。','',
           '\x60\x60\x60math',
           r'h_{b,g}=\frac{(\mu_{B,b,g}-\mu_{0,b,g})+(\mu_{C,b,g}-\mu_{0,b,g})}{2}',

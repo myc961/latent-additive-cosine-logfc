@@ -100,7 +100,7 @@ def generate(render=False):
             rise=f'{rises(a,g)}/{len(g)}'if a!='Base' else '—'
             table.append(f'| {marker} [{title}](methods/{a}.md) | {pos[a]} | {scores} | {change(a,g)} | {rise} | {note(a,g)} |')
         return table
-    nav='[小样本 9 方向](README.md#ranking) · [全部 12 方向](all.md) · [③④⑤ 新实验与曲线](stage345/README.md) · [方法与论文](sources.md) · [BB 约束](methods/BB.md) · [同起点对照](byloss/README.md) · [逐靶曲线](byloss/plots/README.md) · [复算](byloss/protocol.md#verify)'
+    nav='[小样本 9 方向](README.md#ranking) · [全部 12 方向](all.md) · [③④⑤ 新实验与曲线](stage345/README.md) · [方法与论文](sources.md) · [BB 具体怎么改](methods/BB.md#bb-how) · [同起点对照](byloss/README.md) · [逐靶曲线](byloss/plots/README.md) · [复算](byloss/protocol.md#verify)'
     legend='🟪 本轮新训练　🔹 历史补录　🟩 已有独立改动　🟨 普通微调　🟦 加约束微调　⬜ 原版。按 **Cosine logFC** 降序，粗体为各列最优。Δ 和上涨方向均按同范围、同种子下的余弦与原版比较。点击方法名查看论文出处、接入步骤、选轮依据、逐靶结果与损失曲线。'
     flow='**① 对照与扰动输入 → ② 两个 MLP 提取特征 → ③ 逐维相加 → ④ 原 MLP 解码 → ⑤ 扰动后基因表达**。⑥ 表示训练损失或参数更新。'
     def intro(g):
@@ -132,6 +132,10 @@ def generate(render=False):
         '\x60\x60\x60mermaid','flowchart LR','  X["① 对照表达"] --> E["② 表达 MLP"]','  T["① 扰动标签"] --> P["② 扰动 MLP"]','  P --> R["A1 或 A1-2 编码改动"]','  P --> A["③ 逐维相加"]','  R -.->|可选增量| A','  E --> A','  A --> D["④ 原 MLP 解码"] --> Y["⑤ 表达预测"]','  Y -.-> L["⑥ 训练损失"]','  H["同批可见单靶与对照"] -.->|仅加约束时| L','\x60\x60\x60','',
         '本轮分别改动③两路融合、④解码隐藏层或⑤原解码值的输出变换，每次只改一处。各项没有叠加图中的 A1 或 BB。详见[三处接法](stage345/README.md)。','',
         '原版直接将两路编码相加。A1 和 A1-2 在相加前修改扰动表示。同批次约束只在训练阶段提供参照，推断时没有新的输出网络。可查阅[具体接法与出处](sources.md)、[编码器实现](byloss/encoders.md)和[约束公式](byloss/protocol.md)。','',
+        '<a id="bb-how"></a>','','## BB 具体怎么修改 LatentAdditive？','',
+        '**BB 只改第⑥步的微调损失，保留①到⑤。** 例如隐藏 Stat3 时，每个批次用单 Nfkb1 和单 Stat1 各自相对同批对照的表达变化取平均，作为该批参考。把同批训练对照和单 Stat3 标签输入模型，用预测表达均值减去同批训练对照均值，得到预测效应。预测效应偏离参考越远，附加的平方误差惩罚越大。','',
+        '这项惩罚和普通微调损失一起更新两个编码器和原解码器，新增可训练参数为 0。微调时不读取单 Stat3 实测表达。预测时直接使用选中的模型权重，不再计算惩罚，也不把参考值混入输出。','',
+        '[三、BB 具体怎么修改 LatentAdditive？逐步接法、代码与真实日志](methods/BB.md#bb-how) · [普通微调与 BB 的对照曲线](byloss/plots/p1-Stat3.md)','',
         '## 训练与还原效果','',
         '下图展示第 1 组 Stat3 的普通微调和约束微调。该方向属于全部 12 方向，不计入小样本榜。可逐一查看[12 个方向的分数和训练曲线](byloss/plots/README.md)，或直接点击评分表中任一配置查看 6 个种子的轨迹。','',
         '[![第 1 组 Stat3 的训练误差、总损失和验证误差](byloss/plots/p1-Stat3.png)](byloss/plots/p1-Stat3.md)','',
@@ -145,9 +149,10 @@ def generate(render=False):
     page('ranking.csv',lines)
     page('sources.md',guide.source_index(names,anchors,parent,pairs,pos,r))
     page('stage345/README.md',ext.report(avg,diff,small,full,seeds,rises,r))
-    page('methods/BB.md',guide.bb_document(r,small,full,avg,diff,rises,seeds))
+    tuning_trace=read(B/'data/curves.csv')
+    page('methods/BB.md',guide.bb_document(r,small,full,avg,diff,rises,seeds,tuning_trace))
     logs=defaultdict(list)
-    for row in read(B/'data/curves.csv'):
+    for row in tuning_trace:
         logs[row['arm'],row['unit'],int(row['seed'])].append(row)
     for a in names:
         ft=a in parent

@@ -2,7 +2,7 @@
 
 固定 A1 的编码器改法，同批次约束还能再提高多少？同批次的两个可见单靶分别减去对照，取两份效应的平均值作为参考。对隐藏单靶的预测效应与这个参考之间的平方偏差加罚。
 
-[首页](../README.md#ranking) · [全部方向](../all.md) · [改动依据](../sources.md#tuning) · [逐次分数](../byloss/data/runs.csv) · [曲线日志](../byloss/data/curves.csv) · [编码实现](../byloss/encoders.md) · [微调代码](../byloss/update.py)
+[首页](../README.md#ranking) · [全部方向](../all.md) · [改动依据](../sources.md#tuning) · [逐次分数](../byloss/data/runs.csv) · [曲线日志](../byloss/data/curves.csv) · [编码实现](../byloss/encoders.md) · [微调代码](../byloss/update.py) · [BB 具体怎么改](BB.md#bb-how)
 
 ## 原论文与本项目的改动
 
