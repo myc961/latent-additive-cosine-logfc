@@ -101,9 +101,12 @@ def generate(render=False):
             rise=f'{rises(a,g)}/{len(g)}'if a!='Base' else '—'
             table.append(f'| {marker} [{title}](methods/{a}.md) | {pos[a]} | {scores} | {change(a,g)} | {rise} | {note(a,g)} |')
         return table
-    nav='[小样本 9 方向](README.md#ranking) · [全部 12 方向](all.md) · [③④⑤ 新实验与曲线](stage345/README.md) · [方法与论文](sources.md) · [BB 具体怎么改](methods/BB.md#bb-how) · [同起点对照](byloss/README.md) · [逐靶曲线](byloss/plots/README.md) · [复算](byloss/protocol.md#verify)'
+    nav='[小样本 9 方向](README.md#ranking) · [全部 12 方向](all.md) · [论文中的性能变化](#paper-results) · [③④⑤ 新实验与曲线](stage345/README.md) · [方法与论文](sources.md) · [BB 具体怎么改](methods/BB.md#bb-how) · [同起点对照](byloss/README.md) · [逐靶曲线](byloss/plots/README.md) · [复算](byloss/protocol.md#verify)'
     legend='🟪 本轮新训练　🔹 历史补录　🟩 已有独立改动　🟨 普通微调　🟦 加约束微调　⬜ 原版。按 **Cosine logFC** 降序，粗体为各列最优。Δ 和上涨方向均按同范围、同种子下的余弦与原版比较。点击列名查看[定义、公式与例子](columns.md)，点击方法名查看论文出处、接入步骤、选轮依据、逐靶结果与损失曲线。'
     flow='**① 对照与扰动输入 → ② 两个 MLP 提取特征 → ③ 逐维相加 → ④ 原 MLP 解码 → ⑤ 扰动后基因表达**。⑥ 表示训练损失或参数更新。'
+    # Keep external results separate from the local rankings and CSV exports.
+    papers=(ROOT/'papers/README.md').read_text(encoding='utf8').strip()
+    paper_section=['<a id="paper-results"></a>','','#'+papers.replace('](./', '](papers/)')]
     def intro(g):
         is_small=g==small
         title='小样本 9 个方向'if is_small else '全部 12 个方向'
@@ -119,9 +122,9 @@ def generate(render=False):
                 f"原版 Cosine logFC 为 **{avg('Base',g)[0]:.6f}**。[{label(win)}](methods/{win}.md) 排名第一，达到 **{avg(win,g)[0]:.6f}**（{change(win,g)}）。",'',summary,'',
                 legend,'',*ranking(g),'',
                 '三个指标先在同批次内评分，再对 7 个捕获批次、还原方向和 6 个种子等权汇总。表中差值按未取整的成对结果计算。三项均改善表示余弦上升、两项误差下降，方向一致数表示同一方向三项都改善的次数。','']
-    page('all.md',intro(full)+['[小样本排名](README.md#ranking) · [对照与消融](README.md#paired) · [各组三指标](byloss/README.md) · [可复算汇总](ranking.csv)'])
+    page('all.md',intro(full)+['[小样本排名](README.md#ranking) · [对照与消融](README.md#paired) · [各组三指标](byloss/README.md) · [可复算汇总](ranking.csv)','',*paper_section])
     home=intro(small)+['[含第 1 组的全部 12 方向排名](all.md) · [50 项汇总 CSV](ranking.csv) · [29 个起始配置](byloss/earlier/README.md) · [6 个微调配置及其起点](byloss/README.md) · [10 个新配置和 5 个补录配置](stage345/README.md)','',
-        '<a id="paired"></a>','','## 对照与消融','',
+        *paper_section,'','<a id="paired"></a>','','## 对照与消融','',
         '**小样本组中，A1＋BB 的增益主要来自同批次约束。** 保留原版结构，加入约束比普通微调提高 '+f"{diff('BaseBB',small,'BaseFT')[0]:.6f}。两边都加约束时，A1 的编码改动额外提高 {diff('A1BB',small,'BaseBB')[0]:.6f}，有 {rises('A1BB',small,'BaseBB')}/9 个方向提高。仅看相对未微调原版的差值，无法分清两个改动各自的贡献。",'',
         '| 小样本组内比较 | 比较内容 | Δ Cosine logFC ↑ | Δ MMD PCA ↓ | Δ RMSE ↓ | 余弦上涨种子 |',
         '|---|---|---:|---:|---:|---:|']
